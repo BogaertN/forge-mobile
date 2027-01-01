@@ -357,16 +357,28 @@
         } else if (hit && (hit.straddles || hit.span)) {
           p = Object.assign({}, p, { ambiguous: true, ask_kind: true, missing: 'kind', materials: hit.materials || [], material_class: hit.class || '' });
         } else {
-          const agreed = await pyCall({ op: 'agree_density', rows: await openDensity(who), fluid: p.fluid || '' });
+          let agreed = await pyCall({ op: 'agree_density', rows: await openDensity(who), fluid: p.fluid || '' });
+          if (!agreed || !agreed.use) {
+            const derived = await pyCall({ op: 'derive_density', rows: await openMeasures(who), fluid: p.fluid || '' });
+            if (derived) agreed = derived;
+          }
           root.FORGE_DENSITY_LOOKUP = Object.assign({ name: who, fact: false, may_store_as_fact: false }, agreed || {});
           if (agreed && agreed.use && agreed.determined && agreed.lo != null && agreed.hi != null) {
             const facts = [{ head: who, property: 'density_lo', value: agreed.lo }, { head: who, property: 'density_hi', value: agreed.hi }, { head: who, property: 'material', value: agreed.class || '' }];
             const again = await pyCall({ op: 'plan', question: question, frame: frame, memory: memoryRows(memory), facts: facts });
-            if (again && again.problem && again.problem.ok) { pl = again; p = again.problem; }
+            if (again && again.problem && again.problem.ok) {
+              again.problem.derivation = agreed.trace || [];
+              again.problem.derived = true;
+              pl = again; p = again.problem;
+            }
           } else if (agreed && agreed.use && agreed.rho) {
             const facts = [{ head: who, property: 'density', value: agreed.rho }, { head: who, property: 'material', value: '' }];
             const again = await pyCall({ op: 'plan', question: question, frame: frame, memory: memoryRows(memory), facts: facts });
-            if (again && again.problem && again.problem.ok) { pl = again; p = again.problem; }
+            if (again && again.problem && again.problem.ok) {
+              again.problem.derivation = agreed.trace || [];
+              again.problem.derived = true;
+              pl = again; p = again.problem;
+            }
           }
         }
       }
@@ -562,6 +574,7 @@
       const label = String(hit && hit.label || '').toLowerCase();
       let s = label === String(name || '').toLowerCase() ? 1 : 0;
       words.forEach(w => { if (desc.indexOf(w) >= 0) s += 2; });
+      if (sense && sense.lexname === 'noun.animal' && /\b(bird|species|animal)\b/.test(desc)) s += 3;
       if (s > score) { best = hit; score = s; }
     });
     return score > 0 ? best : null;
@@ -611,6 +624,64 @@
         rows.push({ lineage: 'wikimedia', publisher: 'Wikidata', low_trust: true, property: 'density', value: null, name: word });
       }
     }
+    return rows;
+  }
+  async function siAmount(amount, unitQid, targetQid) {
+    if (!(amount > 0)) return null;
+    if (unitQid === targetQid) return amount;
+    const raw = await fetchText('https://www.wikidata.org/w/api.php?action=wbgetentities&ids=' + encodeURIComponent(unitQid) + '&props=claims&format=json&origin=*');
+    const conv = (((((JSON.parse(raw).entities || {})[unitQid] || {}).claims || {}).P2370) || [])[0];
+    const factor = conv && conv.mainsnak && conv.mainsnak.datavalue && conv.mainsnak.datavalue.value;
+    const target = String(factor && factor.unit || '').split('/').pop();
+    const scale = factor && parseFloat(factor.amount);
+    if (target === targetQid && scale > 0) return amount * scale;
+    return null;
+  }
+  function quantityLabel(name) {
+    const s = String(name || '').toLowerCase();
+    if (s.indexOf('wingspan') >= 0) return '';
+    if (s.indexOf('mass') >= 0 || s.indexOf('weight') >= 0) return 'mass';
+    if (s.indexOf('length') >= 0) return 'length';
+    if (s.indexOf('height') >= 0) return 'height';
+    if (s.indexOf('width') >= 0) return 'width';
+    if (s.indexOf('depth') >= 0) return 'depth';
+    if (s.indexOf('radius') >= 0) return 'radius';
+    return '';
+  }
+  async function openMeasures(name) {
+    const rows = [];
+    const props = { P2067: ['mass', 'Q11570', 'kg'], P2043: ['length', 'Q11573', 'm'], P2048: ['height', 'Q11573', 'm'], P2049: ['width', 'Q11573', 'm'], P5524: ['depth', 'Q11573', 'm'] };
+    try {
+      const hit = await wikidataHit(name);
+      if (hit && hit.id) {
+        const raw = await fetchText('https://www.wikidata.org/w/api.php?action=wbgetentities&ids=' + encodeURIComponent(hit.id) + '&props=claims&format=json&origin=*');
+        const claims = (((JSON.parse(raw).entities || {})[hit.id] || {}).claims) || {};
+        const binomial = ((((claims.P225 || [])[0] || {}).mainsnak || {}).datavalue || {}).value;
+        for (const pid of Object.keys(props)) {
+          const spec = props[pid];
+          for (const claim of (claims[pid] || []).slice(0, 4)) {
+            const val = claim && claim.mainsnak && claim.mainsnak.datavalue && claim.mainsnak.datavalue.value;
+            const amount = val && parseFloat(val.amount);
+            const unit = String(val && val.unit || '').split('/').pop();
+            const si = await siAmount(amount, unit, spec[1]);
+            if (si > 0) rows.push({ lineage: 'wikimedia', publisher: 'Wikidata', low_trust: true, property: spec[0], text: si + ' ' + spec[2], item: hit.id });
+          }
+        }
+        const parts = String(binomial || '').split(/\s+/).slice(0, 2);
+        if (parts.length === 2 && parts.every(w => /^[A-Za-z]+$/.test(w))) {
+          try {
+            const html = await fetchText('https://animaldiversity.org/accounts/' + parts.join('_') + '/');
+            const doc = root.DOMParser ? new root.DOMParser().parseFromString(html, 'text/html') : null;
+            if (doc) doc.querySelectorAll('dt').forEach(dt => {
+              const dd = dt.nextElementSibling;
+              const prop = quantityLabel(dt.textContent);
+              const value = dd && String(dd.tagName || '').toUpperCase() === 'DD' ? String(dd.textContent || '').trim() : '';
+              if (prop && value) rows.push({ lineage: 'adw', publisher: 'Animal Diversity Web', low_trust: false, property: prop, text: value });
+            });
+          } catch (e) { /* the account is absent */ }
+        }
+      }
+    } catch (e) { /* the quantity sources are recorded by their absence */ }
     return rows;
   }
   async function topicSentences(topic) {

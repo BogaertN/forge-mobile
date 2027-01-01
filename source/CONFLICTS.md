@@ -1,3 +1,13 @@
+## v4.9.293 — Density from mass and volume, and a verb that is the topic's (Nic, 27 Nov 2026)
+
+**Conflict:** A gloss participle that modifies another noun was spoken as the topic's action. A missing density stopped even when mass and body dimensions were published.
+
+**Where:** An -ing verb is the topic's action only when it modifies the topic's kind. Density, when no figure is published, is mass divided by a volume the geometry solver already computes from height, width and depth, or from a radius. Each input is the overlap of two lineages. A low-trust lineage counts only beside an independent one. The steps, with units, stay on the trace. The result is derived evidence. If the density interval is entirely above or below the fluid, the buoyancy sim runs and is narrated. A missing axis leaves the volume unset.
+
+**Resolution:** C_min 0.87, Echo 0.85 to speak and 0.97 to write, drift 0.35 with a hard stop at 0.80. No model.
+
+Proof: `verify/r4302_suite.js`.
+
 ## v4.9.292 — Open figures, verb arguments, and a depth comparison (Nic, 27 Nov 2026)
 
 **Conflict:** A bird had no handbook density, so the water sim never ran. A story verb was a bare intransitive when the gathered sentences named a patient or a place. The buoyancy solver never compared the depth it reached with a body length.
