@@ -44,6 +44,7 @@
 | 4.9.294 | 38 | 10 | 16 | 6 |
 | 4.9.295 | 38 | 10 | 16 | 6 |
 | 4.9.296 | 38 | 10 | 16 | 6 |
+| 4.9.297 | 38 | 10 | 16 | 6 |
 
 4.9.259 auto-admits a Gilligan-clean rule. The standing set has no three-case induction, so its counts stay the same. Holds are missing physical slots, unknown substances, and unknown nouns.
 
@@ -120,6 +121,8 @@
 4.9.295 leaves the standing counts unchanged. A continuation keeps the last story topic. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age.
 
 4.9.296 leaves the standing counts unchanged. A sandbox density is taken from agreeing neighbour figures, or the sim is skipped. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age.
+
+4.9.297 leaves the standing counts unchanged. A wading continuation keeps the standing consequence. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age.
 
 Fresh composites in `source/verify/novel_heldout/composites_259.js` (not imported by product code): 5 spoke, 1 held, n 6. The held item is the last turn of the handoff, after a new counterexample archived the rule. The earlier turns of that item spoke: induced whiskers (C 0.910, Echo 1), the stored kind sentence, the quillon push (topples), and 17% of 640 = 108.8.
 
