@@ -371,7 +371,6 @@
       if (wading && /\bfloated\b/.test(low)) return false;
       if (wading && /\bout of the water\b/.test(low)) return false;
       if (wading && /\bwas in the water\b/.test(low)) return false;
-      if (wading && /\bstood in the water\b/.test(low)) return false;
       return true;
     });
   }
