@@ -762,6 +762,124 @@ def agree_density(rows: list[dict[str, Any]] | None, fluid: str = "") -> dict[st
     return placed
 
 
+def _measure_span(text: str, kind: str) -> tuple[float, float] | None:
+    """A quantity the source already wrote as a number, or a number-to-number, plus a unit.
+    The unit table is the one the simulator already uses for mass and length."""
+    from rmc_engine_v1.sim_karaka import _LEN_SI, _MASS_SI
+    table = _MASS_SI if kind == "mass" else _LEN_SI
+    nums: list[float] = []
+    unit = ""
+    for raw in str(text or "").replace("–", " ").replace("—", " ").replace("-", " ").split():
+        tok = raw.strip(".,;")
+        if not tok or tok.lower() == "to":
+            continue
+        try:
+            nums.append(float(tok))
+            continue
+        except ValueError:
+            word = tok.lower()
+            if word in table:
+                unit = word
+    if not nums or not unit:
+        return None
+    vals = [n * table[unit] for n in nums if n > 0]
+    if not vals:
+        return None
+    return min(vals), max(vals)
+
+
+def derive_density(rows: list[dict[str, Any]] | None, fluid: str = "") -> dict[str, Any]:
+    """Density from mass and a volume the geometry solver already knows.
+    Each input is the overlap of two lineages, or nothing. A low-trust lineage counts only
+    beside an independent one. The result is derived evidence, not a stored fact."""
+    import math
+    grouped: dict[tuple[str, str], tuple[float, float]] = {}
+    trust: dict[str, bool] = {}
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        prop = str(row.get("property") or "")
+        if prop not in ("mass", "length", "height", "width", "depth", "radius"):
+            continue
+        lin = str(row.get("lineage") or "").strip().lower()
+        if not lin:
+            continue
+        span = _measure_span(str(row.get("text") or ""), "mass" if prop == "mass" else "length")
+        if span is None and isinstance(row.get("lo"), (int, float)) and isinstance(row.get("hi"), (int, float)):
+            span = (float(row["lo"]), float(row["hi"]))
+        if span is None:
+            continue
+        key = (lin, prop)
+        prev = grouped.get(key)
+        grouped[key] = (min(prev[0], span[0]), max(prev[1], span[1])) if prev else span
+        trust[lin] = bool(row.get("low_trust")) or trust.get(lin, False)
+
+    def agreed(prop: str) -> tuple[tuple[float, float] | None, list[str], str]:
+        spans = [(lin, span) for (lin, name), span in grouped.items() if name == prop]
+        lins = [lin for lin, _ in spans]
+        independent = [lin for lin in lins if not trust.get(lin)]
+        if len(set(lins)) < 2 or not independent:
+            return None, lins, "publishers"
+        lo = max(span[0] for _, span in spans)
+        hi = min(span[1] for _, span in spans)
+        if lo > hi:
+            return None, lins, "disagree"
+        return (lo, hi), lins, "overlap"
+
+    steps: list[dict[str, Any]] = []
+    got: dict[str, tuple[float, float]] = {}
+    for prop, unit in (("mass", "kg"), ("length", "m"), ("height", "m"), ("width", "m"), ("depth", "m"), ("radius", "m")):
+        span, lins, why = agreed(prop)
+        steps.append({"op": prop, "unit": unit, "lo": span[0] if span else None, "hi": span[1] if span else None,
+                      "lineages": lins, "agreed": span is not None, "reason": why if not span else "overlap"})
+        if span:
+            got[prop] = span
+    vol = None
+    shape = ""
+    if all(name in got for name in ("height", "width", "depth")):
+        h, w, d = got["height"], got["width"], got["depth"]
+        vol = (h[0] * w[0] * d[0], h[1] * w[1] * d[1])
+        shape = "box"
+    elif "height" in got and "radius" in got:
+        h, r = got["height"], got["radius"]
+        vol = (math.pi * r[0] ** 2 * h[0], math.pi * r[1] ** 2 * h[1])
+        shape = "cylinder"
+    elif "radius" in got:
+        r = got["radius"]
+        vol = (4.0 / 3.0 * math.pi * r[0] ** 3, 4.0 / 3.0 * math.pi * r[1] ** 3)
+        shape = "sphere"
+    steps.append({"op": "volume", "unit": "m^3", "shape": shape or None,
+                  "lo": vol[0] if vol else None, "hi": vol[1] if vol else None,
+                  "relation": {"box": "height*width*depth", "cylinder": "pi*radius^2*height", "sphere": "4/3*pi*radius^3"}.get(shape),
+                  "reason": None if vol else "dimension_missing"})
+    base: dict[str, Any] = {"fact": False, "may_store_as_fact": False, "calls_llm": False, "trace": steps, "use": False, "ok": False}
+    if "mass" not in got or not vol or vol[0] <= 0:
+        mass_step = next((step for step in steps if step["op"] == "mass"), {})
+        if "mass" not in got:
+            base["reason"] = mass_step.get("reason") if mass_step.get("lineages") else "mass_missing"
+        else:
+            base["reason"] = "dimension_missing"
+        return base
+    rho_lo = got["mass"][0] / vol[1]
+    rho_hi = got["mass"][1] / vol[0]
+    if rho_lo > rho_hi:
+        rho_lo, rho_hi = rho_hi, rho_lo
+    steps.append({"op": "density", "unit": "kg/m^3", "relation": "mass/volume", "lo": rho_lo, "hi": rho_hi})
+    bounds = _fluid_bounds(fluid) if fluid else None
+    if not bounds:
+        base.update(span=True, lo=rho_lo, hi=rho_hi, reason="fluid")
+        return base
+    flo, fhi = bounds
+    steps.append({"op": "fluid", "name": fluid, "unit": "kg/m^3", "lo": flo, "hi": fhi})
+    if rho_lo > fhi:
+        base.update(ok=True, use=True, determined=True, side="above", span=True, lo=rho_lo, hi=rho_hi)
+    elif rho_hi < flo:
+        base.update(ok=True, use=True, determined=True, side="below", span=True, lo=rho_lo, hi=rho_hi)
+    else:
+        base.update(span=True, lo=rho_lo, hi=rho_hi, determined=False, reason="straddle")
+    return base
+
+
 def place_interval(hit: dict[str, Any] | None, fluid: str) -> dict[str, Any]:
     """Decide a disagreed interval against the fluid's own handbook pair.
     Above or below is determined. A crossing stays unresolved. Not a fact."""

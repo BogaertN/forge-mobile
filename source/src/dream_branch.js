@@ -529,7 +529,11 @@
       const words = String(text || '').toLowerCase().match(/[a-z]+/g) || [];
       words.forEach((w, index) => {
         const stem = ingStem(w, lex);
-        if (stem && verbMotion(lex, stem)) add(stem, false);
+        let next = words[index + 1] || '';
+        if (next.endsWith('s') && lex && lex.hasPos && !lex.hasPos(next, 'n') && lex.hasPos(next.slice(0, -1), 'n')) next = next.slice(0, -1);
+        const nextNoun = next && ((lex.senses(next) || []).find(s => s && s.pos === 'n'));
+        const modifiesAnimal = !!(nextNoun && nextNoun.lexname === 'noun.animal');
+        if (stem && verbMotion(lex, stem) && modifiesAnimal) add(stem, false);
         else if (stem && index > 0 && physical(words[index - 1])) add(stem, false);
         else if (!stem && lex && lex.hasPos && lex.hasPos(w, 'v') && verbMotion(lex, w)) {
           const first = (lex.senses(w) || [])[0];
@@ -645,26 +649,7 @@
       let clause = null;
       try { clause = Q && Q.clause ? Q.clause(text, forge) : null; } catch (e) { clause = null; }
       const preps = { in: 1, on: 1, into: 1, through: 1, over: 1 };
-      if ((!clause || clause.parsed === false) && grammar() && forge.grammarLex) {
-        const G = grammar();
-        const toks = G.tokenize(String(text || ''));
-        for (let i = 0; i < toks.length; i++) {
-          if (!preps[toks[i].w]) continue;
-          let best = null;
-          G.Parser(toks, forge.grammarLex).np(i + 1).forEach(hit => {
-            const node = hit.node && hit.node.head && hit.node.head.length ? hit.node : null;
-            if (node && (!best || hit.i - (i + 1) > best.span)) best = { span: hit.i - (i + 1), node: node, prep: toks[i].w };
-          });
-          if (!best) continue;
-          const head = best.node.head[0];
-          if ({ habitat: 1, region: 1, area: 1, place: 1, part: 1, order: 1, family: 1, group: 1, species: 1, member: 1, kind: 1, form: 1, name: 1, type: 1, class: 1 }[head]) continue;
-          const kind = lex && lex.lexnameOf ? String(lex.lexnameOf(head) || '') : '';
-          if (kind === 'noun.substance' || kind === 'noun.location' || kind === 'noun.object') {
-            if (!place || kind === 'noun.substance') place = { prep: best.prep, kind: kind, np: { det: best.node.det || 'the', head: [head], plural: !!best.node.plural } };
-          }
-        }
-      }
-      ((clause && clause.adj) || []).forEach(adj => {
+      ((clause && clause.parsed !== false && clause.adj) || []).forEach(adj => {
         if (!adj || !preps[adj.prep] || !adj.np) return;
         const head = Array.isArray(adj.np.head) ? adj.np.head[0] : adj.np.head;
         if (!head || !lex || !lex.hasPos || !lex.hasPos(head, 'n')) return;

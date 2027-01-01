@@ -1,4 +1,4 @@
-/* 4.9.292: gloss compounds stay intact, dream scenes queue distinct gaps, and a story narrates the branch. */
+/* 4.9.293: gloss compounds stay intact, dream scenes queue distinct gaps, and a story narrates the branch. */
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
@@ -69,6 +69,9 @@ function register(C, expect) {
     const loon = B.eventPlan('loon', [{ text: 'fish-eating diving bird having webbed feet' }, { text: 'Common loons live on lakes.' }, { text: 'Common loons eat a variety of animal prey including fish.' }], forge());
     const loonText = loon.sentences.join(' ');
     expect(/was on the lake/.test(loonText) && /dived on the lake/.test(loonText) && /ate a fish/.test(loonText) && /water/.test(loon.question || '') && !/included/.test(loonText) && !/solid/.test(loonText), loonText);
+    const grebe = B.eventPlan('grebe', [{ text: 'small compact-bodied almost completely aquatic bird that builds floating nests' }, { text: 'Grebes are aquatic diving birds.', open: true }], forge());
+    const grebeText = grebe.sentences.join(' ');
+    expect(/dived/.test(grebeText) && !/floated/.test(grebeText), grebeText);
     const waded = B.prose('post', [], [{ outcome: 'float', measurements: { fluid: 'water', patient: 'post', rho_body: 500, rho_fluid: 997, submerged_fraction: 0.5, depth_vs_leg: 'above' } }], 'narrate', ['The post waded in the water.']);
     expect(/depth was above the length of the leg/.test(waded), waded);
     const sim = require(ROOT + '/src/sim_device.js');
@@ -109,7 +112,7 @@ function register(C, expect) {
     const env = Object.assign({}, process.env, { PYTHONPATH: [path.join(ROOT, 'engine'), ROOT, path.join(ROOT, '_mathlibs')].join(path.delimiter) });
     const proc = cp.spawnSync('python3', ['-c', `
 import json
-from rmc_engine_v1.athena_props import agree_density
+from rmc_engine_v1.athena_props import agree_density, derive_density
 from rmc_engine_v1.sim_device import plan, solve, seal
 one = agree_density([{"lineage":"wikimedia","low_trust":True,"value":900}])
 two = agree_density([{"lineage":"wikimedia","low_trust":True,"value":900},{"lineage":"eol","low_trust":False,"value":940}], "water")
@@ -118,11 +121,22 @@ facts = [{"head":"post","property":"density","value":500},{"head":"post","proper
 p = plan(q, facts=facts)
 s = solve(p) if p.get("ok") else {}
 r = seal(p, s) if p.get("ok") else {}
-print(json.dumps({"one": one.get("use"), "rho": two.get("rho"), "fact": two.get("may_store_as_fact"), "depth": (s.get("measurements") or {}).get("depth_vs_leg"), "rows": [row.get("text") for row in r.get("rows") or []]}))
+box = [
+ {"lineage":"wikimedia","low_trust":True,"property":"mass","text":"2 kg"},
+ {"lineage":"adw","low_trust":False,"property":"mass","text":"1.8 to 2.2 kg"},
+ {"lineage":"wikimedia","low_trust":True,"property":"height","text":"0.2 m"},
+ {"lineage":"adw","low_trust":False,"property":"height","text":"0.2 m"},
+ {"lineage":"wikimedia","low_trust":True,"property":"width","text":"0.2 m"},
+ {"lineage":"adw","low_trust":False,"property":"width","text":"0.2 m"},
+ {"lineage":"wikimedia","low_trust":True,"property":"depth","text":"0.2 m"},
+ {"lineage":"adw","low_trust":False,"property":"depth","text":"0.2 m"}]
+derived = derive_density(box, "water")
+lone = derive_density([{"lineage":"adw","low_trust":False,"property":"mass","text":"2 kg"}], "water")
+print(json.dumps({"one": one.get("use"), "rho": two.get("rho"), "fact": two.get("may_store_as_fact"), "depth": (s.get("measurements") or {}).get("depth_vs_leg"), "rows": [row.get("text") for row in r.get("rows") or []], "derived": derived.get("use"), "side": derived.get("side"), "derived_fact": derived.get("may_store_as_fact"), "lone": lone.get("use")}))
 `], { cwd: ROOT, env: env, encoding: 'utf8', maxBuffer: 1 << 22 });
     if (proc.status !== 0) throw new Error(String(proc.stderr || proc.stdout).slice(-500));
     const row = JSON.parse(String(proc.stdout).trim().split('\n').pop());
-    expect(row.one === false && row.rho > 900 && row.rho < 940 && row.fact === false && row.depth === 'above' && row.rows.some(t => /depth is above the length of the leg/.test(t)), JSON.stringify(row));
+    expect(row.one === false && row.rho > 900 && row.rho < 940 && row.fact === false && row.depth === 'above' && row.rows.some(t => /depth is above the length of the leg/.test(t)) && row.derived === true && row.side === 'below' && row.derived_fact === false && row.lone === false, JSON.stringify(row));
   });
 }
 module.exports = register;

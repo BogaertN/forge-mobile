@@ -186,6 +186,9 @@ elif op == 'material_density':
 elif op == 'agree_density':
     from rmc_engine_v1.athena_props import agree_density
     out = agree_density(a.get('rows') or [], a.get('fluid') or '')
+elif op == 'derive_density':
+    from rmc_engine_v1.athena_props import derive_density
+    out = derive_density(a.get('rows') or [], a.get('fluid') or '')
 elif op == 'derive_quantitative':
     out = S.derive_quantitative(a.get('problem') or {}, a.get('law') or {}, a.get('derived') or {})
 elif op == 'derive_mechanism':
