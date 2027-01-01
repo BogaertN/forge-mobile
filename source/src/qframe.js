@@ -963,6 +963,11 @@
         frame.expressive = frame.speech_act === 'compose' ? 'lines' : 'prose';
       }
     }
+    if (/^what happens next\??$/i.test(String(frame.text || '').trim())) {
+      frame.speech_act = 'narrate';
+      frame.expressive = 'prose';
+      frame.continuation = true;
+    }
     return frame;
   }
   function compile(text, forge) {
