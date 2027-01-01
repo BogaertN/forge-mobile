@@ -39,7 +39,17 @@ async function importBuf(buf, suffix, url) {
   const parts = [src]; if (suffix) parts.push('\n' + suffix + '\n');
   if (typeof process !== 'undefined' && process.versions && process.versions.node && typeof require === 'function') {
     const fs = require('fs'), os = require('os'), path = require('path'), { pathToFileURL } = require('url');
-    const file = path.join(os.tmpdir(), 'forge-wasm-' + process.pid + '-' + Date.now() + '.mjs');
+    const stamp = 'forge-wasm-' + process.pid + '-' + Date.now();
+    if (suffix) {
+      const file = path.join(os.tmpdir(), stamp + '.cjs');
+      fs.writeFileSync(file, src);
+      try {
+        const loaded = require(file);
+        const init = typeof loaded === 'function' ? loaded : loaded && loaded.default;
+        return { default: init };
+      } finally { try { fs.unlinkSync(file); } catch (e) {} }
+    }
+    const file = path.join(os.tmpdir(), stamp + '.mjs');
     fs.writeFileSync(file, src);
     try { return await import(pathToFileURL(file).href); } finally { try { fs.unlinkSync(file); } catch (e) {} }
   }

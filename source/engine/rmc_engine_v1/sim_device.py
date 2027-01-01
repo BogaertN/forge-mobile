@@ -156,6 +156,8 @@ def plan(question: str, frame: dict[str, Any] | None = None, facts: list[dict[st
     from rmc_engine_v1.sim_karaka import karaka_key
     kind = reading["kind"]
     key = karaka_key(reading)
+    if kind == "scale":
+        return _hold(q, "intervention_unparsed", "kriya", frame_rule="scale_needs_prior")
     if kind == "cfd":
         return _problem(q, "openfoam_cfd", key, case={"speed_m_s": reading.get("speed_m_s"), "text": q[:200]})
     if kind == "qc":
@@ -867,11 +869,26 @@ def _body_density(reading: dict[str, Any]) -> tuple[float | None, str]:
             vol = 0
         if vol > 0:
             return float(known["mass"]) / vol, "physical_defaults"
-    from rmc_engine_v1.athena_props import _density_of, _WORD_ALIAS
+    from rmc_engine_v1.athena_props import _density_of, _WORD_ALIAS, _material_rows
     key = _WORD_ALIAS.get(str(reading.get("patient") or ""), str(reading.get("patient") or ""))
     rho = _density_of(key)
     if rho:
         return rho, "handbook"
+    words = []
+    for adj in reading.get("adjectives") or []:
+        words.append(str(adj or "").strip().lower())
+    phrase = str(reading.get("phrase") or reading.get("patient_text") or "")
+    words.extend(w for w in phrase.lower().replace("-", " ").split() if w)
+    rows = _material_rows()
+    hits = []
+    for word in words:
+        alias = _WORD_ALIAS.get(word, word)
+        if alias in rows and alias not in hits:
+            hits.append(alias)
+    if len(hits) == 1:
+        rho = _density_of(hits[0])
+        if rho:
+            return rho, "handbook " + hits[0]
     return None, "missing"
 
 
@@ -1540,7 +1557,7 @@ def _effect_struct(problem: dict[str, Any], run: dict[str, Any]) -> dict[str, An
         else:
             left = f"the {prop} of {n}"
         if prop == "structure":
-            return _karaka("have", [left, f"{ms['heavy_atoms']} heavy atoms and {ms['aromatic_rings']} aromatic rings"])
+            return _karaka("is", [left, f"{ms['heavy_atoms']} heavy atoms and {ms['aromatic_rings']} aromatic rings"])
         if prop in ("weight", "mass"):
             right = f"{ms['average_mw']:g} daltons"
         else:

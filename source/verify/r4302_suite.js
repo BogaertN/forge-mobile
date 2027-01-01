@@ -1,4 +1,4 @@
-/* 4.9.293: gloss compounds stay intact, dream scenes queue distinct gaps, and a story narrates the branch. */
+/* 4.9.294: gloss compounds stay intact, dream scenes queue distinct gaps, and a story narrates the branch. */
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');

@@ -1,3 +1,13 @@
+## v4.9.294 — Reaction roles, material subtypes, and a scored story branch (Nic, 27 Nov 2026)
+
+**Conflict:** A reaction named the user as a substance. A patient whose phrase named a handbook material still lacked a density. Node could not load the pinned molecule module. A story stayed a few bare sentences.
+
+**Where:** A user kartṛ is not a reactant, and an in-adjunct can be a reactant. A material word on the patient uses that handbook density when exactly one material matches. Node loads the pinned RDKit module as CommonJS. A structure question is realized as a copula. A story scores several sandbox branches from gathered verbs, a taxonomy neighbour, and a place, then narrates the best as linked paragraphs. What happens next resumes that branch. A missing creative density may be an imagined interval only inside the sandbox. It stays tainted and is not stored.
+
+**Resolution:** C_min 0.87, Echo 0.85 to speak and 0.97 to write, drift 0.35 with a hard stop at 0.80. No model.
+
+Proof: `verify/r4303_suite.js`.
+
 ## v4.9.293 — Density from mass and volume, and a verb that is the topic's (Nic, 27 Nov 2026)
 
 **Conflict:** A gloss participle that modifies another noun was spoken as the topic's action. A missing density stopped even when mass and body dimensions were published.

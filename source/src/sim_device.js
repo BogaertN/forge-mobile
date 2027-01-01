@@ -363,6 +363,24 @@
             if (derived) agreed = derived;
           }
           root.FORGE_DENSITY_LOOKUP = Object.assign({ name: who, fact: false, may_store_as_fact: false }, agreed || {});
+          if ((!agreed || !agreed.use) && memory && memory.creative_act) {
+            const blob = String((memory.creative_clauses && JSON.stringify(memory.creative_clauses.clauses || memory.creative_clauses)) || question).toLowerCase();
+            const floats = /\b(swim|swam|dive|dived|float|aquatic|water|lake|sea)\b/.test(blob);
+            const sinks = /\b(sink|sank|heavy|metal|stone)\b/.test(blob);
+            if (floats || sinks) {
+              const imagined = floats && !sinks
+                ? { use: true, determined: true, lo: 200, hi: 800, class: 'imagined', fact: false, may_store_as_fact: false, taint: 'sandbox', imagined: true }
+                : { use: true, determined: true, lo: 1100, hi: 1400, class: 'imagined', fact: false, may_store_as_fact: false, taint: 'sandbox', imagined: true };
+              const facts = [{ head: who, property: 'density_lo', value: imagined.lo }, { head: who, property: 'density_hi', value: imagined.hi }, { head: who, property: 'material', value: 'imagined' }];
+              const again = await pyCall({ op: 'plan', question: question, frame: frame, memory: memoryRows(memory), facts: facts });
+              if (again && again.problem && again.problem.ok) {
+                again.problem.imagined = true;
+                again.problem.taint = 'sandbox';
+                pl = again; p = again.problem;
+                root.FORGE_DENSITY_LOOKUP = Object.assign({ name: who }, imagined);
+              }
+            }
+          }
           if (agreed && agreed.use && agreed.determined && agreed.lo != null && agreed.hi != null) {
             const facts = [{ head: who, property: 'density_lo', value: agreed.lo }, { head: who, property: 'density_hi', value: agreed.hi }, { head: who, property: 'material', value: agreed.class || '' }];
             const again = await pyCall({ op: 'plan', question: question, frame: frame, memory: memoryRows(memory), facts: facts });
