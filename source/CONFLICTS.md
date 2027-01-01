@@ -1,3 +1,13 @@
+## v4.9.297 — A wading continuation keeps its standing consequence (Nic, 27 Nov 2026)
+
+**Conflict:** After a wading story, "What happens next?" added that the bird stood in the water, and the prose filter then dropped that line.
+
+**Where:** A wading branch still rejects floating. The standing consequence of the continuation is kept.
+
+**Resolution:** C_min 0.87, Echo 0.85 to speak and 0.97 to write, drift 0.35 with a hard stop at 0.80. No model.
+
+Proof: `verify/r4305_suite.js`.
+
 ## v4.9.296 — Grounded sandbox density and consistent story states (Nic, 27 Nov 2026)
 
 **Conflict:** A missing creative density used a fixed interval. A wading story also said the bird floated. Later sentences repeated the topic name. The first creative ask could hold when gather was late.
