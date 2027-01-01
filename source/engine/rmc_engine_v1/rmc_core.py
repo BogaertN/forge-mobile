@@ -99,6 +99,13 @@ def _attach_ondevice_sim(payload: dict[str, Any]) -> None:
     kartr = frame.get("kartr") if isinstance(frame, dict) and isinstance(frame.get("kartr"), dict) else {}
     wants = isinstance(frame, dict) and (frame.get("rule") == "QF-WHAT-HAPPENS-IF" or str(kartr.get("head") or "") == "period")
     if not wants:
+        from rmc_engine_v1.sim_device import plan as _plan_prop
+        question = str(payload.get("question") or "")
+        planned = _plan_prop(question, frame, memory=list((payload.get("memory") or {}).get("phone") or []) if isinstance(payload.get("memory"), dict) else [])
+        if not (planned.get("ok") and planned.get("solver") in ("rdkit_wasm", "chemistry_ondevice", "thermal_ondevice", "biology_ondevice", "quantum_ondevice")):
+            return
+        wants = True
+    if not wants:
         return
     memory = payload.get("memory") if isinstance(payload.get("memory"), dict) else None
     if memory is None:

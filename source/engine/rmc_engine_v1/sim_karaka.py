@@ -86,7 +86,7 @@ def patient(part: dict[str, Any]) -> dict[str, Any] | None:
     if isinstance(part.get("karma"), dict) and _head(part.get("karma")) not in ("", "something"):
         return part["karma"]
     kartr = part.get("kartr") if isinstance(part.get("kartr"), dict) else None
-    if kartr and not kartr.get("kernel") and _head(kartr) not in ("you", "it", ""):
+    if kartr and not kartr.get("kernel") and not kartr.get("user") and _head(kartr) not in ("you", "it", "user", ""):
         return kartr
     return part.get("karma") if isinstance(part.get("karma"), dict) else None
 
@@ -448,6 +448,9 @@ def read(question: str, frame: dict[str, Any] | None = None, facts: list[dict[st
             return {"question": q, "frame": fr, "kind": "circuit", "part": part}
         if "rate" in lemmas and "constant" in lemmas:
             return {"question": q, "frame": fr, "kind": "kinetics", "part": part}
+        scale = part.get("scale") if isinstance(part.get("scale"), dict) else (fr.get("cond") or {}).get("scale") if isinstance(fr.get("cond"), dict) else None
+        if isinstance(scale, dict) and scale.get("dim") in ("height", "width", "depth") and isinstance(scale.get("factor"), (int, float)):
+            return {"question": q, "frame": fr, "kind": "scale", "part": part, "scale": scale}
         return {"hold": True, "reason": "intervention_unparsed", "missing": "kriya", "question": q, "frame": fr}
     k = str(part.get("kriya") or "")
     heads = _heads_of(part)
@@ -553,12 +556,12 @@ def read(question: str, frame: dict[str, Any] | None = None, facts: list[dict[st
         subs = []
         for np in (part.get("kartr"), part.get("karma")):
             h = _head(np)
-            if h and h not in ("you", "it") and not (isinstance(np, dict) and np.get("kernel")):
+            if h and h not in ("you", "it", "user") and not (isinstance(np, dict) and (np.get("kernel") or np.get("user"))):
                 subs.append(h)
         for a in _adjs(part):
-            if a.get("prep") == "with":
+            if a.get("prep") in ("with", "in", "into"):
                 h = _head(a.get("np"))
-                if h:
+                if h and h not in subs:
                     subs.append(h)
         return {"question": q, "frame": fr, "kind": "reaction", "substances": subs, "burn": k in ("burn", "combust", "ignite"),
                 "chem": {s: _facts_for(s, facts) for s in subs}}
@@ -573,6 +576,7 @@ def read(question: str, frame: dict[str, Any] | None = None, facts: list[dict[st
         props.update(stated)
         return {"question": q, "frame": fr, "kind": "buoyancy", "verb": k, "patient": ph,
                 "phrase": _phrase_of(pat), "patient_text": str((pat or {}).get("text") or ph),
+                "adjectives": list((pat or {}).get("adjs") or []),
                 "fluid": fluid, "part": part, "props": props, "stated": bool(stated)}
 
     if k in _HEAT or k == "state":
