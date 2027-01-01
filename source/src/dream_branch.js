@@ -370,7 +370,7 @@
       if (wading && /\bfloated\b/.test(low)) return false;
       if (wading && /\bout of the water\b/.test(low)) return false;
       if (wading && /\bwas in the water\b/.test(low)) return false;
-      if (/\bwaded through the water\b/.test(text) && /\bstood in the water\b/.test(low) && !/\bbecause\b/.test(low)) return false;
+      if (wading && /\bstood in the water\b/.test(low)) return false;
       return true;
     });
   }
@@ -380,9 +380,11 @@
     if (act === 'narrate' || act === 'compose') {
       const told = withoutRepeat(topic, events || []);
       const consequences = [];
+      let setting = '';
       (sims || []).forEach(sim => {
         const built = storySim(sim, told, lex);
         if (built) {
+          if (built.before && !setting) setting = built.before;
           built.lines.forEach(text => { if (text && consequences.indexOf(text) < 0) consequences.push(text); });
           return;
         }
@@ -390,11 +392,17 @@
       });
       const lines = [];
       const seen = {};
-      told.concat(consequences).forEach(text => {
+      [setting].concat(told).concat(consequences).forEach(text => {
         if (!text || seen[text] || forbidden(text)) return;
         seen[text] = 1;
         lines.push(text);
       });
+      const causal = consequences.some(text => /\bbecause\b/.test(text));
+      if (causal) {
+        for (let i = lines.length - 1; i >= 0; i--) {
+          if (/\b(floated|sank|stood) in the\b/.test(lines[i]) && !/\bbecause\b/.test(lines[i])) lines.splice(i, 1);
+        }
+      }
       const kept = consistentLines(lines.length ? lines : withoutRepeat(topic, facts), lex);
       const body = kept.map((text, index) => pronounLine(topic, text, forge, index === 0));
       if (act === 'compose') return body.join('\n');
@@ -651,8 +659,8 @@
     const past = { tense: 'past', pol: 'pos', mod: 'asserted' };
     const where = { det: 'the', head: fluid };
     const blob = (events || []).join(' ').toLowerCase();
-    const wading = /\bwaded\b/.test(blob) || verbStance(lex, 'wade') === 'bottom' && /\bwade/.test(blob);
-    if (wading && outcome === 'float') return null;
+    const wading = /\bwaded\b/.test(blob);
+    const before = wading ? '' : say({ subj: { det: 'the', head: who }, verb: Object.assign({ lemma: 'be' }, past), pred: { prep: 'out of', np: where } });
     const effect = say({
       subj: { det: 'the', head: who },
       verb: Object.assign({ lemma: wading ? 'stand' : (outcome === 'suspend' ? 'hang' : outcome) }, past),
@@ -690,7 +698,12 @@
       verb: Object.assign({ lemma: 'be' }, past),
       pred: { prep: ms.depth_vs_leg, np: { det: 'the', head: ['length'], of: { det: 'the', head: ['leg'] } } }
     }) : '';
-    return { before: '', lines: [why || effect, figure, depth].filter(Boolean), cause: whyClause };
+    const frac = ms.submerged_fraction;
+    const after = wading ? '' : ((typeof frac === 'number' && frac > 0 && frac < 1)
+      ? say({ subj: { head: [String(frac)], of: { det: 'the', head: who } }, verb: Object.assign({ lemma: 'be' }, past), pred: { prep: 'in', np: where } })
+      : '');
+    const lines = wading ? [depth].filter(Boolean) : [why || effect, figure, depth, after].filter(Boolean);
+    return { before: before, lines: lines, cause: wading ? null : whyClause };
   }
   function liquidNoun(lex, noun) {
     if (!lex || !lex.senses || !noun) return '';
@@ -759,7 +772,8 @@
     }) : '';
     let question = '';
     const shared = argumentOf(texts, '', forge).place;
-    const setting = shared ? say({ subj: { det: 'the', head: head }, verb: { lemma: 'be', tense: 'past', pol: 'pos', mod: 'asserted' }, pred: { prep: shared.prep, np: shared.np } }) : '';
+    const settingPrep = shared && (shared.prep === 'through' || shared.prep === 'into') ? 'in' : (shared && shared.prep);
+    const setting = shared ? say({ subj: { det: 'the', head: head }, verb: { lemma: 'be', tense: 'past', pol: 'pos', mod: 'asserted' }, pred: { prep: settingPrep, np: shared.np } }) : '';
     function actionLine(verb, neighbour) {
       const moves = verbMotion(lex, verb);
       const medium = moves ? mediumOf(lex, verb, 0) : null;
@@ -803,11 +817,11 @@
           verb: { lemma: order[order.length - 1], tense: 'past', pol: 'pos', mod: 'asserted' },
           adj: shared ? [{ prep: shared.prep, np: shared.np }] : undefined
         }) : '';
-        const ending = shared ? say({ subj: { det: 'the', head: head }, verb: { lemma: 'be', tense: 'past', pol: 'pos', mod: 'asserted' }, pred: { prep: shared.prep, np: shared.np } }) : '';
+        const ending = shared && setting ? '' : (shared ? say({ subj: { det: 'the', head: head }, verb: { lemma: 'be', tense: 'past', pol: 'pos', mod: 'asserted' }, pred: { prep: shared.prep, np: shared.np } }) : '');
         const actions = order.map(verb => actionLine(verb, neighbour)).filter(Boolean);
         const sentences = [setting, kindLine, held, meet].concat(actions).concat([turn, ending]).filter(Boolean);
         const kept = consistentLines(sentences, lex);
-        if (kept.length < 2) return;
+        if (!kept.length) return;
         const grounded = kept.filter(text => /\b(in|on|near|with|through|a|the)\b/.test(text)).length;
         const verbsGrounded = order.filter(verb => kept.some(text => text.toLowerCase().indexOf(verb.replace(/e$/, '')) >= 0 || text.toLowerCase().indexOf(verb) >= 0)).length;
         const score = verbsGrounded * 4 + grounded + (question ? 3 : 0) + (neighbour ? 1 : 0);
@@ -827,7 +841,7 @@
     return [rows.slice(0, cut).join(' '), rows.slice(cut, cut * 2).join(' '), rows.slice(cut * 2).join(' ')].filter(Boolean);
   }
   function continueStory(topic, clauses, forge, sims) {
-    const prior = lastStory && (!topic || lastStory.topic === topic) ? lastStory : null;
+    const prior = lastStory && (!topic || lastStory.topic === topic) ? { topic: lastStory.topic, clauses: lastStory.clauses, forge: lastStory.forge, branch: { sentences: (lastStory.branch.sentences || []).slice(), used: (lastStory.branch.used || []).slice(), neighboursUsed: (lastStory.branch.neighboursUsed || []).slice(), question: lastStory.branch.question }, verbs: (lastStory.verbs || []).slice(), neighbours: (lastStory.neighbours || []).slice() } : null;
     const plan = eventPlan(topic || (prior && prior.topic), clauses || (prior && prior.clauses) || [], forge || (prior && prior.forge));
     if (!prior || !prior.branch) return plan;
     const next = [];
