@@ -1,3 +1,13 @@
+## v4.9.296 — Grounded sandbox density and consistent story states (Nic, 27 Nov 2026)
+
+**Conflict:** A missing creative density used a fixed interval. A wading story also said the bird floated. Later sentences repeated the topic name. The first creative ask could hold when gather was late.
+
+**Where:** A sandbox density comes from agreeing figures of taxonomy neighbours, or the sim is skipped. A wading verb keeps the body on the bottom, so a float outcome is not narrated. After the first mention the topic is a pronoun. A causal connective is used only with a density atom. What happens next adds a new consequence. A creative turn speaks its gathered events even if the engine hold arrives first.
+
+**Resolution:** C_min 0.87, Echo 0.85 to speak and 0.97 to write, drift 0.35 with a hard stop at 0.80. No model.
+
+Proof: `verify/r4305_suite.js`.
+
 ## v4.9.295 — A continuation keeps the last story topic (Nic, 27 Nov 2026)
 
 **Conflict:** "What happens next?" gathered the filler something. A story sim was asked without the turn memory, so a missing density never reached the sandbox fallback.
