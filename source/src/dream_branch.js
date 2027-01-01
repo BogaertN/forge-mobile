@@ -141,6 +141,7 @@
     if (!G || typeof G.clauseText !== 'function') return '';
     let text = '';
     try { text = String(G.clauseText(clause, persp || 'user') || '').replace(/\s+/g, ' ').trim(); } catch (e) { text = ''; }
+    text = text.replace(/\ba ([aeiou])/gi, 'an $1');
     if (!text || forbidden(text)) return '';
     if (mark === 'raw') return text;
     text = text.charAt(0).toUpperCase() + text.slice(1);
@@ -860,11 +861,18 @@
       if (line) next.push(line);
     }
     if (!next.length) {
+      const last = String((prior.branch.sentences || []).slice(-1)[0] || '').toLowerCase();
+      let line = '';
+      if (/\bwaded\b/.test(last)) line = say({ subj: { pron3: 'it', feats: { p: 3, n: 'sg', g: 'n' } }, verb: { lemma: 'stand', tense: 'past', pol: 'pos', mod: 'asserted' }, adj: [{ prep: 'in', np: { det: 'the', head: ['water'] } }] });
+      else if (/\bdived\b/.test(last)) line = say({ subj: { pron3: 'it', feats: { p: 3, n: 'sg', g: 'n' } }, verb: { lemma: 'go', tense: 'past', pol: 'pos', mod: 'asserted' }, adj: [{ prep: 'under', np: { det: 'the', head: ['water'] } }] });
+      else if (/\bate\b/.test(last)) line = say({ subj: { pron3: 'it', feats: { p: 3, n: 'sg', g: 'n' } }, verb: { lemma: 'swim', tense: 'past', pol: 'pos', mod: 'asserted' }, adj: [{ prep: 'on', np: { det: 'the', head: ['water'] } }] });
+      if (line) next.push(line);
+    }
+    if (!next.length) {
       const seen = {};
       (prior.branch.neighboursUsed || []).forEach(name => { seen[name] = 1; });
       const neighbour = (prior.neighbours || []).find(name => name && !seen[name]);
-      const head = wordsOf(topic || prior.topic);
-      if (neighbour && head.length) next.push(say({ subj: { pron3: 'it', feats: { p: 3, n: 'sg', g: 'n' } }, verb: { lemma: 'meet', tense: 'past', pol: 'pos', mod: 'asserted' }, roles: { karma: { det: 'a', head: [neighbour] } } }));
+      if (neighbour) next.push(say({ subj: { pron3: 'it', feats: { p: 3, n: 'sg', g: 'n' } }, verb: { lemma: 'meet', tense: 'past', pol: 'pos', mod: 'asserted' }, roles: { karma: { det: 'a', head: [neighbour] } } }));
     }
     const sentences = (prior.branch.sentences || []).concat(consistentLines(next, lex));
     lastStory = { topic: plan.topic || topic, clauses: clauses, forge: forge, branch: { sentences: sentences, used: (prior.branch.used || []).concat(unused.slice(0, 1)), neighboursUsed: (prior.branch.neighboursUsed || []).concat(next.length ? [(prior.neighbours || []).find(name => next.join(' ').indexOf(name) >= 0) || ''] : []).filter(Boolean), question: plan.question }, verbs: prior.verbs, neighbours: prior.neighbours };
