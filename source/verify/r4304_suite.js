@@ -22,11 +22,12 @@ function register(C, expect) {
     const frame = Q.compile('What happens next?', f);
     expect(frame.continuation === true && frame.speech_act === 'narrate', JSON.stringify(frame));
     const next = B.continueStory(B.storyTopic(), [{ text: 'Herons live near water.' }], f);
-    expect(next.sentences.length >= plan.sentences.length && next.sentences.join(' ').indexOf('heron') >= 0, JSON.stringify(next.sentences));
+    expect(next.sentences.length > plan.sentences.length && next.sentences.join(' ').indexOf('heron') >= 0, JSON.stringify(next.sentences));
     const sim = fs.readFileSync(path.join(ROOT, 'src/sim_device.js'), 'utf8');
     const app = fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8');
     expect(sim.includes("head !== 'something'") && sim.includes('KDreamBranch.storyTopic'), 'continuation topic is the last story');
     expect(app.includes('KSimDevice.simulate(plan.question, memory)'), 'story sim receives the turn memory');
+    expect(sim.includes("String(question || '')") && sim.includes('wade|waded'), 'sandbox density reads the sim question');
   });
   C('R4304', 'an imagined sandbox density still cannot reach memory, facts, or mechanisms', () => {
     const WF = require(ROOT + '/src/world_facts.js');

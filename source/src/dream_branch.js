@@ -774,7 +774,7 @@
     });
     branches.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const best = branches[0] || { sentences: [setting, held].filter(Boolean), question: question, verb: verbs[0] || '', used: verbs.slice(), neighbour: '' };
-    lastStory = { topic: topic, clauses: rows, forge: forge, branch: best, verbs: verbs, neighbours: neighbours };
+    lastStory = { topic: topic, clauses: rows, forge: forge, branch: Object.assign({}, best, { neighboursUsed: best.neighbour ? [best.neighbour] : [] }), verbs: verbs, neighbours: neighbours };
     return { sentences: best.sentences, question: best.question || question, verb: best.verb || '', medium: null, branch: best.id, score: best.score, paragraphs: paragraphOf(best.sentences) };
   }
   let lastStory = null;
@@ -791,8 +791,15 @@
     const used = {};
     (prior.branch.used || []).forEach(verb => { used[verb] = 1; });
     const next = (plan.sentences || []).filter(text => !(prior.branch.sentences || []).some(old => old === text));
-    const sentences = (prior.branch.sentences || []).concat(next.length ? next : (plan.sentences || []).slice(-2));
-    lastStory = { topic: plan.topic || topic, clauses: clauses, forge: forge, branch: { sentences: sentences, used: (prior.branch.used || []).concat(plan.verb ? [plan.verb] : []), question: plan.question }, verbs: prior.verbs, neighbours: prior.neighbours };
+    if (!next.length) {
+      const seen = {};
+      (prior.branch.neighboursUsed || []).forEach(name => { seen[name] = 1; });
+      const neighbour = (prior.neighbours || []).find(name => name && !seen[name]);
+      const head = wordsOf(topic || prior.topic);
+      if (neighbour && head.length) next.push(say({ subj: { det: 'the', head: head }, verb: { lemma: 'meet', tense: 'past', pol: 'pos', mod: 'asserted' }, roles: { karma: { det: 'a', head: [neighbour] } } }));
+    }
+    const sentences = (prior.branch.sentences || []).concat(next);
+    lastStory = { topic: plan.topic || topic, clauses: clauses, forge: forge, branch: { sentences: sentences, used: (prior.branch.used || []).concat(plan.verb ? [plan.verb] : []), neighboursUsed: (prior.branch.neighboursUsed || []).concat(next.length ? [(prior.neighbours || []).find(name => next.join(' ').indexOf(name) >= 0) || ''] : []).filter(Boolean), question: plan.question }, verbs: prior.verbs, neighbours: prior.neighbours };
     return { sentences: sentences, question: plan.question, verb: plan.verb, medium: null, branch: plan.branch, paragraphs: paragraphOf(sentences) };
   }
   function narrate(topic, found, clauses) {

@@ -364,8 +364,8 @@
           }
           root.FORGE_DENSITY_LOOKUP = Object.assign({ name: who, fact: false, may_store_as_fact: false }, agreed || {});
           if ((!agreed || !agreed.use) && memory && memory.creative_act) {
-            const blob = String((memory.creative_clauses && JSON.stringify(memory.creative_clauses.clauses || memory.creative_clauses)) || question).toLowerCase();
-            const floats = /\b(swim|swam|dive|dived|float|aquatic|water|lake|sea)\b/.test(blob);
+            const blob = (String((memory.creative_clauses && JSON.stringify(memory.creative_clauses.clauses || memory.creative_clauses)) || '') + ' ' + String(question || '')).toLowerCase();
+            const floats = /\b(swim|swam|dive|dived|wade|waded|float|aquatic|water|lake|sea)\b/.test(blob);
             const sinks = /\b(sink|sank|heavy|metal|stone)\b/.test(blob);
             if (floats || sinks) {
               const imagined = floats && !sinks
