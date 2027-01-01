@@ -141,6 +141,7 @@
     if (!G || typeof G.clauseText !== 'function') return '';
     let text = '';
     try { text = String(G.clauseText(clause, persp || 'user') || '').replace(/\s+/g, ' ').trim(); } catch (e) { text = ''; }
+    text = text.replace(/\ba ([aeiou])/gi, 'an $1');
     if (!text || forbidden(text)) return '';
     if (mark === 'raw') return text;
     text = text.charAt(0).toUpperCase() + text.slice(1);
@@ -347,14 +348,42 @@
       return true;
     });
   }
-  function prose(topic, clauses, sims, act, events) {
+  function pronounLine(topic, text, forge, first) {
+    if (first) return text;
+    const name = String(topic || '').toLowerCase();
+    if (!name) return text;
+    const Q = isNode ? require('./qframe.js') : root.KQFrame;
+    let clause = null;
+    try { clause = Q && Q.clause ? Q.clause(String(text || '').replace(/[.]$/, ''), forge || (isNode ? null : root.forge)) : null; } catch (e) { clause = null; }
+    const head = clause && clause.subj && (Array.isArray(clause.subj.head) ? clause.subj.head[0] : clause.subj.head);
+    if (clause && String(head || '').toLowerCase() === name) {
+      clause.subj = { pron3: 'it', feats: { p: 3, n: 'sg', g: 'n' } };
+      const said = say(clause);
+      if (said) return said;
+    }
+    return String(text || '').replace(new RegExp('^The ' + name + '\\b', 'i'), 'It');
+  }
+  function consistentLines(lines, lex) {
+    const text = (lines || []).join(' ').toLowerCase();
+    const wading = /\bwaded\b/.test(text);
+    return (lines || []).filter(line => {
+      const low = String(line || '').toLowerCase();
+      if (wading && /\bfloated\b/.test(low)) return false;
+      if (wading && /\bout of the water\b/.test(low)) return false;
+      if (wading && /\bwas in the water\b/.test(low)) return false;
+      if (wading && /\bstood in the water\b/.test(low)) return false;
+      return true;
+    });
+  }
+  function prose(topic, clauses, sims, act, events, forge) {
     const facts = withoutRepeat(topic, clauseSentences(topic, clauses));
+    const lex = (forge && forge.lexicon) || (!isNode && root.forge && root.forge.lexicon) || null;
     if (act === 'narrate' || act === 'compose') {
       const told = withoutRepeat(topic, events || []);
-      let setting = '';
       const consequences = [];
+      let setting = '';
       (sims || []).forEach(sim => {
-        const built = storySim(sim);
+        const built = storySim(sim, told, lex);
         if (built) {
           if (built.before && !setting) setting = built.before;
           built.lines.forEach(text => { if (text && consequences.indexOf(text) < 0) consequences.push(text); });
@@ -369,7 +398,14 @@
         seen[text] = 1;
         lines.push(text);
       });
-      const body = lines.length ? lines : withoutRepeat(topic, facts);
+      const causal = consequences.some(text => /\bbecause\b/.test(text));
+      if (causal) {
+        for (let i = lines.length - 1; i >= 0; i--) {
+          if (/\b(floated|sank|stood) in the\b/.test(lines[i]) && !/\bbecause\b/.test(lines[i])) lines.splice(i, 1);
+        }
+      }
+      const kept = consistentLines(lines.length ? lines : withoutRepeat(topic, facts), lex);
+      const body = kept.map((text, index) => pronounLine(topic, text, forge, index === 0));
       if (act === 'compose') return body.join('\n');
       const paras = paragraphOf(body);
       return paras.length > 1 ? paras.join('\n\n') : body.join(' ');
@@ -605,7 +641,15 @@
   function nounHead(text) {
     return String(text || '').toLowerCase().replace(/^(?:a|an|the)\s+/, '').split(/[^a-z0-9.]+/).filter(Boolean);
   }
-  function storySim(sim) {
+  function verbStance(lex, lemma) {
+    const sense = ((lex && lex.senses && lex.senses(lemma)) || []).find(s => s && s.pos === 'v' && s.gloss);
+    const gloss = String(sense && sense.gloss || '').toLowerCase();
+    if (/\bwalk\b/.test(gloss) && /\b(shallow|bottom)\b/.test(gloss)) return 'bottom';
+    if (/\bafloat\b/.test(gloss) || /\bnot sink\b/.test(gloss)) return 'surface';
+    if (/\bplunge\b/.test(gloss) || /\bdrop steeply\b/.test(gloss)) return 'under';
+    return '';
+  }
+  function storySim(sim, events, lex) {
     const outcome = sim && (sim.outcome || (sim.run && sim.run.outcome));
     if (outcome !== 'float' && outcome !== 'sink' && outcome !== 'suspend') return null;
     const ms = (sim && (sim.measurements || (sim.run && sim.run.measurements))) || {};
@@ -615,18 +659,26 @@
     if (!fluid.length || !who.length) return null;
     const past = { tense: 'past', pol: 'pos', mod: 'asserted' };
     const where = { det: 'the', head: fluid };
-    const before = say({ subj: { det: 'the', head: who }, verb: Object.assign({ lemma: 'be' }, past), pred: { prep: 'out of', np: where } });
+    const blob = (events || []).join(' ').toLowerCase();
+    const wading = /\bwaded\b/.test(blob);
+    const before = wading ? '' : say({ subj: { det: 'the', head: who }, verb: Object.assign({ lemma: 'be' }, past), pred: { prep: 'out of', np: where } });
     const effect = say({
       subj: { det: 'the', head: who },
-      verb: Object.assign({ lemma: outcome === 'suspend' ? 'hang' : outcome }, past),
+      verb: Object.assign({ lemma: wading ? 'stand' : (outcome === 'suspend' ? 'hang' : outcome) }, past),
       adj: [{ prep: 'in', np: where }]
     });
     const side = outcome === 'float' ? 'below' : outcome === 'sink' ? 'above' : '';
-    const why = side ? say({
+    const whyClause = side ? {
       subj: { det: 'the', head: ['density'], of: { det: 'the', head: who } },
       verb: Object.assign({ lemma: 'be' }, past),
       pred: { prep: side, np: { det: 'the', head: ['density'], of: { det: 'the', head: fluid } } }
-    }) : '';
+    } : null;
+    const why = whyClause ? say({
+      subj: { det: 'the', head: who },
+      verb: Object.assign({ lemma: wading ? 'stand' : (outcome === 'suspend' ? 'hang' : outcome) }, past),
+      adj: [{ prep: 'in', np: where }],
+      sub: { conj: 'because', clause: whyClause }
+    }) : effect;
     let figure = '';
     if (typeof ms.rho_lo === 'number' && typeof ms.rho_hi === 'number') {
       figure = say({
@@ -648,10 +700,11 @@
       pred: { prep: ms.depth_vs_leg, np: { det: 'the', head: ['length'], of: { det: 'the', head: ['leg'] } } }
     }) : '';
     const frac = ms.submerged_fraction;
-    const after = (typeof frac === 'number' && frac > 0 && frac < 1)
+    const after = wading ? '' : ((typeof frac === 'number' && frac > 0 && frac < 1)
       ? say({ subj: { head: [String(frac)], of: { det: 'the', head: who } }, verb: Object.assign({ lemma: 'be' }, past), pred: { prep: 'in', np: where } })
-      : say({ subj: { det: 'the', head: who }, verb: Object.assign({ lemma: 'be' }, past), pred: { prep: 'in', np: where } });
-    return { before: before, lines: [effect, figure, why, depth, after].filter(Boolean) };
+      : '');
+    const lines = wading ? [depth].filter(Boolean) : [why || effect, figure, depth, after].filter(Boolean);
+    return { before: before, lines: lines, cause: wading ? null : whyClause };
   }
   function liquidNoun(lex, noun) {
     if (!lex || !lex.senses || !noun) return '';
@@ -720,7 +773,8 @@
     }) : '';
     let question = '';
     const shared = argumentOf(texts, '', forge).place;
-    const setting = shared ? say({ subj: { det: 'the', head: head }, verb: { lemma: 'be', tense: 'past', pol: 'pos', mod: 'asserted' }, pred: { prep: shared.prep, np: shared.np } }) : '';
+    const settingPrep = shared && (shared.prep === 'through' || shared.prep === 'into') ? 'in' : (shared && shared.prep);
+    const setting = shared ? say({ subj: { det: 'the', head: head }, verb: { lemma: 'be', tense: 'past', pol: 'pos', mod: 'asserted' }, pred: { prep: settingPrep, np: shared.np } }) : '';
     function actionLine(verb, neighbour) {
       const moves = verbMotion(lex, verb);
       const medium = moves ? mediumOf(lex, verb, 0) : null;
@@ -764,12 +818,15 @@
           verb: { lemma: order[order.length - 1], tense: 'past', pol: 'pos', mod: 'asserted' },
           adj: shared ? [{ prep: shared.prep, np: shared.np }] : undefined
         }) : '';
-        const ending = shared ? say({ subj: { det: 'the', head: head }, verb: { lemma: 'be', tense: 'past', pol: 'pos', mod: 'asserted' }, pred: { prep: shared.prep, np: shared.np } }) : '';
+        const ending = shared && setting ? '' : (shared ? say({ subj: { det: 'the', head: head }, verb: { lemma: 'be', tense: 'past', pol: 'pos', mod: 'asserted' }, pred: { prep: shared.prep, np: shared.np } }) : '');
         const actions = order.map(verb => actionLine(verb, neighbour)).filter(Boolean);
         const sentences = [setting, kindLine, held, meet].concat(actions).concat([turn, ending]).filter(Boolean);
-        const grounded = sentences.filter(text => /\b(in|on|near|with|a|the)\b/.test(text)).length;
-        const score = sentences.length + grounded + (question ? 3 : 0) + (neighbour ? 2 : 0) + (turn ? 1 : 0);
-        branches.push({ id: 'b' + oi + '-' + ni, sentences: sentences, question: question, verb: order[0] || '', neighbour: neighbour, score: score, used: order.slice() });
+        const kept = consistentLines(sentences, lex);
+        if (!kept.length) return;
+        const grounded = kept.filter(text => /\b(in|on|near|with|through|a|the)\b/.test(text)).length;
+        const verbsGrounded = order.filter(verb => kept.some(text => text.toLowerCase().indexOf(verb.replace(/e$/, '')) >= 0 || text.toLowerCase().indexOf(verb) >= 0)).length;
+        const score = verbsGrounded * 4 + grounded + (question ? 3 : 0) + (neighbour ? 1 : 0);
+        branches.push({ id: 'b' + oi + '-' + ni, sentences: kept, question: question, verb: order[0] || '', neighbour: neighbour, score: score, used: order.slice() });
       });
     });
     branches.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -784,22 +841,41 @@
     const cut = Math.max(1, Math.ceil(rows.length / 3));
     return [rows.slice(0, cut).join(' '), rows.slice(cut, cut * 2).join(' '), rows.slice(cut * 2).join(' ')].filter(Boolean);
   }
-  function continueStory(topic, clauses, forge) {
-    const prior = lastStory && (!topic || lastStory.topic === topic) ? lastStory : null;
+  function continueStory(topic, clauses, forge, sims) {
+    const prior = lastStory && (!topic || lastStory.topic === topic) ? { topic: lastStory.topic, clauses: lastStory.clauses, forge: lastStory.forge, branch: { sentences: (lastStory.branch.sentences || []).slice(), used: (lastStory.branch.used || []).slice(), neighboursUsed: (lastStory.branch.neighboursUsed || []).slice(), question: lastStory.branch.question }, verbs: (lastStory.verbs || []).slice(), neighbours: (lastStory.neighbours || []).slice() } : null;
     const plan = eventPlan(topic || (prior && prior.topic), clauses || (prior && prior.clauses) || [], forge || (prior && prior.forge));
     if (!prior || !prior.branch) return plan;
-    const used = {};
-    (prior.branch.used || []).forEach(verb => { used[verb] = 1; });
-    const next = (plan.sentences || []).filter(text => !(prior.branch.sentences || []).some(old => old === text));
+    const next = [];
+    const lex = forge && forge.lexicon;
+    (sims || []).forEach(sim => {
+      const built = storySim(sim, prior.branch.sentences || [], lex);
+      (built && built.lines || []).forEach(text => {
+        if (text && next.indexOf(text) < 0 && !(prior.branch.sentences || []).some(old => old === text)) next.push(text);
+      });
+    });
+    const unused = (prior.verbs || []).filter(verb => (prior.branch.used || []).indexOf(verb) < 0);
+    if (!next.length && unused.length) {
+      const head = wordsOf(topic || prior.topic);
+      const verb = unused[0];
+      const line = say({ subj: { det: 'the', head: head }, verb: { lemma: verb, tense: 'past', pol: 'pos', mod: 'asserted' } });
+      if (line) next.push(line);
+    }
+    if (!next.length) {
+      const last = String((prior.branch.sentences || []).slice(-1)[0] || '').toLowerCase();
+      let line = '';
+      if (/\bwaded\b/.test(last)) line = say({ subj: { pron3: 'it', feats: { p: 3, n: 'sg', g: 'n' } }, verb: { lemma: 'stand', tense: 'past', pol: 'pos', mod: 'asserted' }, adj: [{ prep: 'in', np: { det: 'the', head: ['water'] } }] });
+      else if (/\bdived\b/.test(last)) line = say({ subj: { pron3: 'it', feats: { p: 3, n: 'sg', g: 'n' } }, verb: { lemma: 'go', tense: 'past', pol: 'pos', mod: 'asserted' }, adj: [{ prep: 'under', np: { det: 'the', head: ['water'] } }] });
+      else if (/\bate\b/.test(last)) line = say({ subj: { pron3: 'it', feats: { p: 3, n: 'sg', g: 'n' } }, verb: { lemma: 'swim', tense: 'past', pol: 'pos', mod: 'asserted' }, adj: [{ prep: 'on', np: { det: 'the', head: ['water'] } }] });
+      if (line) next.push(line);
+    }
     if (!next.length) {
       const seen = {};
       (prior.branch.neighboursUsed || []).forEach(name => { seen[name] = 1; });
       const neighbour = (prior.neighbours || []).find(name => name && !seen[name]);
-      const head = wordsOf(topic || prior.topic);
-      if (neighbour && head.length) next.push(say({ subj: { det: 'the', head: head }, verb: { lemma: 'meet', tense: 'past', pol: 'pos', mod: 'asserted' }, roles: { karma: { det: 'a', head: [neighbour] } } }));
+      if (neighbour) next.push(say({ subj: { pron3: 'it', feats: { p: 3, n: 'sg', g: 'n' } }, verb: { lemma: 'meet', tense: 'past', pol: 'pos', mod: 'asserted' }, roles: { karma: { det: 'a', head: [neighbour] } } }));
     }
-    const sentences = (prior.branch.sentences || []).concat(next);
-    lastStory = { topic: plan.topic || topic, clauses: clauses, forge: forge, branch: { sentences: sentences, used: (prior.branch.used || []).concat(plan.verb ? [plan.verb] : []), neighboursUsed: (prior.branch.neighboursUsed || []).concat(next.length ? [(prior.neighbours || []).find(name => next.join(' ').indexOf(name) >= 0) || ''] : []).filter(Boolean), question: plan.question }, verbs: prior.verbs, neighbours: prior.neighbours };
+    const sentences = (prior.branch.sentences || []).concat(consistentLines(next, lex));
+    lastStory = { topic: plan.topic || topic, clauses: clauses, forge: forge, branch: { sentences: sentences, used: (prior.branch.used || []).concat(unused.slice(0, 1)), neighboursUsed: (prior.branch.neighboursUsed || []).concat(next.length ? [(prior.neighbours || []).find(name => next.join(' ').indexOf(name) >= 0) || ''] : []).filter(Boolean), question: plan.question }, verbs: prior.verbs, neighbours: prior.neighbours };
     return { sentences: sentences, question: plan.question, verb: plan.verb, medium: null, branch: plan.branch, paragraphs: paragraphOf(sentences) };
   }
   function narrate(topic, found, clauses) {
@@ -869,6 +945,11 @@
     };
   }
   function storyTopic() { return lastStory && lastStory.topic ? String(lastStory.topic) : ''; }
-  const api = { search: search, points: points, questions: questions, consider: consider, imagine: imagine, narrate: narrate, prose: prose, eventPlan: eventPlan, continueStory: continueStory, storyTopic: storyTopic, resolve: resolve, readExplorer: readExplorer };
+  function neighbours(topic, limit) {
+    const forge = lastStory && lastStory.forge;
+    const lex = forge && forge.lexicon ? forge.lexicon : (!isNode && root.forge && root.forge.lexicon);
+    return sisters(lex, topic, limit || 4);
+  }
+  const api = { search: search, points: points, questions: questions, consider: consider, imagine: imagine, narrate: narrate, prose: prose, eventPlan: eventPlan, continueStory: continueStory, storyTopic: storyTopic, neighbours: neighbours, resolve: resolve, readExplorer: readExplorer };
   if (isNode) module.exports = api; else root.KDreamBranch = api;
 })(typeof self !== 'undefined' ? self : this);

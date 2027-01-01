@@ -1,4 +1,4 @@
-/* 4.9.295: a continuation keeps the last story topic, and a story sim is asked with that turn's memory. */
+/* 4.9.296: a continuation keeps the last story topic, and a story sim is asked with that turn's memory. */
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -27,7 +27,7 @@ function register(C, expect) {
     const app = fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8');
     expect(sim.includes("head !== 'something'") && sim.includes('KDreamBranch.storyTopic'), 'continuation topic is the last story');
     expect(app.includes('KSimDevice.simulate(plan.question, memory)'), 'story sim receives the turn memory');
-    expect(sim.includes("String(question || '')") && sim.includes('wade|waded'), 'sandbox density reads the sim question');
+    expect(sim.includes('neighbourDensity') && !/lo: 200, hi: 800/.test(sim), 'sandbox density comes from neighbours');
   });
   C('R4304', 'an imagined sandbox density still cannot reach memory, facts, or mechanisms', () => {
     const WF = require(ROOT + '/src/world_facts.js');

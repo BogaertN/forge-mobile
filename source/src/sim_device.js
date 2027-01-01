@@ -364,20 +364,15 @@
           }
           root.FORGE_DENSITY_LOOKUP = Object.assign({ name: who, fact: false, may_store_as_fact: false }, agreed || {});
           if ((!agreed || !agreed.use) && memory && memory.creative_act) {
-            const blob = (String((memory.creative_clauses && JSON.stringify(memory.creative_clauses.clauses || memory.creative_clauses)) || '') + ' ' + String(question || '')).toLowerCase();
-            const floats = /\b(swim|swam|dive|dived|wade|waded|float|aquatic|water|lake|sea)\b/.test(blob);
-            const sinks = /\b(sink|sank|heavy|metal|stone)\b/.test(blob);
-            if (floats || sinks) {
-              const imagined = floats && !sinks
-                ? { use: true, determined: true, lo: 200, hi: 800, class: 'imagined', fact: false, may_store_as_fact: false, taint: 'sandbox', imagined: true }
-                : { use: true, determined: true, lo: 1100, hi: 1400, class: 'imagined', fact: false, may_store_as_fact: false, taint: 'sandbox', imagined: true };
-              const facts = [{ head: who, property: 'density_lo', value: imagined.lo }, { head: who, property: 'density_hi', value: imagined.hi }, { head: who, property: 'material', value: 'imagined' }];
+            const grounded = await neighbourDensity(who, p.fluid || '');
+            if (grounded && grounded.use && grounded.lo != null && grounded.hi != null) {
+              const facts = [{ head: who, property: 'density_lo', value: grounded.lo }, { head: who, property: 'density_hi', value: grounded.hi }, { head: who, property: 'material', value: grounded.class || 'neighbour' }];
               const again = await pyCall({ op: 'plan', question: question, frame: frame, memory: memoryRows(memory), facts: facts });
               if (again && again.problem && again.problem.ok) {
                 again.problem.imagined = true;
                 again.problem.taint = 'sandbox';
                 pl = again; p = again.problem;
-                root.FORGE_DENSITY_LOOKUP = Object.assign({ name: who }, imagined);
+                root.FORGE_DENSITY_LOOKUP = Object.assign({ name: who }, grounded);
               }
             }
           }
@@ -611,6 +606,34 @@
     if (target === 'Q844211' && scale > 0) return amount * scale;
     return null;
   }
+  async function neighbourDensity(who, fluid) {
+    const Dream = root.KDreamBranch;
+    const names = Dream && Dream.neighbours ? Dream.neighbours(who, 4) : [];
+    const figures = [];
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
+      let agreed = null;
+      try { agreed = await pyCall({ op: 'agree_density', rows: await openDensity(name), fluid: fluid || '' }); } catch (e) { agreed = null; }
+      if (!agreed || !agreed.use) {
+        try {
+          const derived = await pyCall({ op: 'derive_density', rows: await openMeasures(name), fluid: fluid || '' });
+          if (derived) agreed = derived;
+        } catch (e) { agreed = null; }
+      }
+      if (!agreed || !agreed.use) continue;
+      const lo = agreed.lo != null ? Number(agreed.lo) : Number(agreed.rho);
+      const hi = agreed.hi != null ? Number(agreed.hi) : Number(agreed.rho);
+      if (lo > 0 && hi > 0) figures.push({ name: name, lo: lo, hi: hi });
+    }
+    if (figures.length < 2) return null;
+    return {
+      use: true, determined: true,
+      lo: Math.min.apply(null, figures.map(f => f.lo)),
+      hi: Math.max.apply(null, figures.map(f => f.hi)),
+      class: 'neighbour', fact: false, may_store_as_fact: false, taint: 'sandbox', imagined: true,
+      neighbours: figures.map(f => f.name), calls_llm: false
+    };
+  }
   async function openDensity(name) {
     const lex = root.forge && root.forge.lexicon;
     const senses = lex && lex.senses ? (lex.senses(name) || []) : [];
@@ -789,8 +812,10 @@
     let topic = heads[0] || '';
     if (!topic && frame && frame.continuation && root.KDreamBranch && KDreamBranch.storyTopic) topic = KDreamBranch.storyTopic();
     if (!topic) return null;
-    const fetched = await openDocuments(topic);
-    const openLines = await topicSentences(topic);
+    let fetched = { docs: [], queried: ['oewn'] };
+    let openLines = [];
+    try { fetched = await openDocuments(topic); } catch (e) { fetched = { docs: [], queried: ['oewn'] }; }
+    try { openLines = await topicSentences(topic); } catch (e) { openLines = []; }
     const sense = chooseSense(topic, question || (frame && frame.text) || '', (fetched.docs || []).map(d => d.text));
     const glosses = sense && root.KQFrame && KQFrame.glossClauses ? KQFrame.glossClauses(topic, sense.gloss, root.forge) : [];
     const docs = (fetched.docs || []).slice();
