@@ -1,3 +1,13 @@
+## v4.9.295 — A continuation keeps the last story topic (Nic, 27 Nov 2026)
+
+**Conflict:** "What happens next?" gathered the filler something. A story sim was asked without the turn memory, so a missing density never reached the sandbox fallback.
+
+**Where:** A continuation uses the last story topic. Indefinite fillers are not topics. The story sim receives the turn memory. An imagined density stays tainted and is not stored.
+
+**Resolution:** C_min 0.87, Echo 0.85 to speak and 0.97 to write, drift 0.35 with a hard stop at 0.80. No model.
+
+Proof: `verify/r4304_suite.js`.
+
 ## v4.9.294 — Reaction roles, material subtypes, and a scored story branch (Nic, 27 Nov 2026)
 
 **Conflict:** A reaction named the user as a substance. A patient whose phrase named a handbook material still lacked a density. Node could not load the pinned molecule module. A story stayed a few bare sentences.

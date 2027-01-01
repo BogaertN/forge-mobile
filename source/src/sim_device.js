@@ -364,8 +364,8 @@
           }
           root.FORGE_DENSITY_LOOKUP = Object.assign({ name: who, fact: false, may_store_as_fact: false }, agreed || {});
           if ((!agreed || !agreed.use) && memory && memory.creative_act) {
-            const blob = String((memory.creative_clauses && JSON.stringify(memory.creative_clauses.clauses || memory.creative_clauses)) || question).toLowerCase();
-            const floats = /\b(swim|swam|dive|dived|float|aquatic|water|lake|sea)\b/.test(blob);
+            const blob = (String((memory.creative_clauses && JSON.stringify(memory.creative_clauses.clauses || memory.creative_clauses)) || '') + ' ' + String(question || '')).toLowerCase();
+            const floats = /\b(swim|swam|dive|dived|wade|waded|float|aquatic|water|lake|sea)\b/.test(blob);
             const sinks = /\b(sink|sank|heavy|metal|stone)\b/.test(blob);
             if (floats || sinks) {
               const imagined = floats && !sinks
@@ -542,7 +542,7 @@
     function add(np) {
       if (!np || typeof np !== 'object') return;
       const head = String(np.head || '').trim().toLowerCase();
-      if (head && found.indexOf(head) < 0 && head !== 'you' && head !== 'kernel' && head !== 'poem' && head !== 'story') found.push(head);
+      if (head && found.indexOf(head) < 0 && head !== 'you' && head !== 'kernel' && head !== 'poem' && head !== 'story' && head !== 'something' && head !== 'someone') found.push(head);
       (np.conj || []).forEach(add);
     }
     if (frame) {
@@ -786,7 +786,8 @@
   }
   async function gatherCreative(frame, question) {
     const heads = topicHeads(frame);
-    const topic = heads[0] || '';
+    let topic = heads[0] || '';
+    if (!topic && frame && frame.continuation && root.KDreamBranch && KDreamBranch.storyTopic) topic = KDreamBranch.storyTopic();
     if (!topic) return null;
     const fetched = await openDocuments(topic);
     const openLines = await topicSentences(topic);

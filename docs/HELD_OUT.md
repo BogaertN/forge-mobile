@@ -42,6 +42,7 @@
 | 4.9.292 | 31 | 17 | 16 | 6 |
 | 4.9.293 | 31 | 17 | 16 | 6 |
 | 4.9.294 | 38 | 10 | 16 | 6 |
+| 4.9.295 | 38 | 10 | 16 | 6 |
 
 4.9.259 auto-admits a Gilligan-clean rule. The standing set has no three-case induction, so its counts stay the same. Holds are missing physical slots, unknown substances, and unknown nouns.
 
@@ -114,6 +115,8 @@
 4.9.293 leaves this count unchanged. A fresh set that was not committed spoke 7 of 12, and its 6 engine-handoff composites all spoke. Checkable arithmetic, a translation, a containment, a negation, and both licensed kinship inverses matched. Five single questions held: a missing measure, an unknown phase, an unknown fluid, an unknown substance, and a kinship question whose inverse is not licensed.
 
 4.9.294 speaks 38 of 48 standing single questions and holds 10. The seven newly spoken items are a named material density, two reactions whose user kartṛ is not a substance, and four molecule questions that now reach the solver. Composite standing stays 16 spoke and 6 held. A fresh set that was not committed spoke 9 of 14, and its 8 composites all spoke. Checkable arithmetic, a translation, a containment, a negation, both licensed kinship inverses, a combustion, and a named-material buoyancy matched. Five single questions held: a missing measure, an unknown phase, an unknown fluid, an unknown substance, and a kinship question whose inverse is not licensed.
+
+4.9.295 leaves the standing counts unchanged. A continuation keeps the last story topic. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age.
 
 Fresh composites in `source/verify/novel_heldout/composites_259.js` (not imported by product code): 5 spoke, 1 held, n 6. The held item is the last turn of the handoff, after a new counterexample archived the rule. The earlier turns of that item spoke: induced whiskers (C 0.910, Echo 1), the stored kind sentence, the quillon push (topples), and 17% of 640 = 108.8.
 
