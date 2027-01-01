@@ -861,6 +861,7 @@
       question: asked && asked.question || null, calls_llm: false
     };
   }
-  const api = { search: search, points: points, questions: questions, consider: consider, imagine: imagine, narrate: narrate, prose: prose, eventPlan: eventPlan, continueStory: continueStory, resolve: resolve, readExplorer: readExplorer };
+  function storyTopic() { return lastStory && lastStory.topic ? String(lastStory.topic) : ''; }
+  const api = { search: search, points: points, questions: questions, consider: consider, imagine: imagine, narrate: narrate, prose: prose, eventPlan: eventPlan, continueStory: continueStory, storyTopic: storyTopic, resolve: resolve, readExplorer: readExplorer };
   if (isNode) module.exports = api; else root.KDreamBranch = api;
 })(typeof self !== 'undefined' ? self : this);

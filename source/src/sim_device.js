@@ -542,7 +542,7 @@
     function add(np) {
       if (!np || typeof np !== 'object') return;
       const head = String(np.head || '').trim().toLowerCase();
-      if (head && found.indexOf(head) < 0 && head !== 'you' && head !== 'kernel' && head !== 'poem' && head !== 'story') found.push(head);
+      if (head && found.indexOf(head) < 0 && head !== 'you' && head !== 'kernel' && head !== 'poem' && head !== 'story' && head !== 'something' && head !== 'someone') found.push(head);
       (np.conj || []).forEach(add);
     }
     if (frame) {
@@ -786,7 +786,8 @@
   }
   async function gatherCreative(frame, question) {
     const heads = topicHeads(frame);
-    const topic = heads[0] || '';
+    let topic = heads[0] || '';
+    if (!topic && frame && frame.continuation && root.KDreamBranch && KDreamBranch.storyTopic) topic = KDreamBranch.storyTopic();
     if (!topic) return null;
     const fetched = await openDocuments(topic);
     const openLines = await topicSentences(topic);

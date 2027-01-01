@@ -20,7 +20,7 @@ def _heads(frame: dict[str, Any]) -> list[str]:
     def add(np: Any) -> None:
         if isinstance(np, dict):
             head = str(np.get("head") or "").strip().lower()
-            if head and head not in found and head not in {"you", "kernel", "poem", "story"}:
+            if head and head not in found and head not in {"you", "kernel", "poem", "story", "something", "someone"}:
                 found.append(head)
             for child in np.get("conj") or []:
                 add(child)
@@ -651,8 +651,10 @@ def compose(question: str, frame: dict[str, Any] | None, memory: dict[str, Any] 
         return None
     memory = memory if isinstance(memory, dict) else {}
     heads = _heads(frame)
-    facts = _facts(memory, heads)
     gathered = _gathered(memory)
+    if not heads and gathered.get("summary") and gathered["summary"].get("topic"):
+        heads = [str(gathered["summary"]["topic"])]
+    facts = _facts(memory, heads)
     for row in gathered["facts"]:
         key = row["text"].strip().lower()
         if key and all(key != str(f.get("text") or "").strip().lower() for f in facts):

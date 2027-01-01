@@ -537,7 +537,7 @@ async function say(text) { if (lexState.core === 'loading') { queue.push(text); 
           memory.creative_paragraphs = plan && plan.paragraphs || [];
           if (plan && plan.question && KSimDevice.simulate) {
             try {
-              const rec = await KSimDevice.simulate(plan.question);
+              const rec = await KSimDevice.simulate(plan.question, memory);
               if (rec && rec.ok) memory.creative_sims = (memory.creative_sims || []).concat([rec]);
             } catch (e) { /* the action sentence still stands */ }
           }
@@ -553,7 +553,7 @@ async function say(text) { if (lexState.core === 'loading') { queue.push(text); 
     if (blocked) row = { ok: true, held: true, reply: null, product_reply: false, route: 'RETRACTED', trace: { rule: 'RETRACTED', status: blocked.status, hash: blocked.hash, reason: blocked.reason, calls_llm: false }, calls_llm: false };
     else if (!(await engineReady())) row = { ok: false, held: true, reply: null, route: 'engine_unavailable', drift: null, coherence: null, echo: { score: 0, pass: false }, admit: { disposition: 'held' }, stages: [], calls_llm: false };
     else row = await KRMCCore.run(Object.assign({ question: qtext, live: true, dry_run: false, memory: memory }, askCtx.sense ? { sense: askCtx.sense } : {}));
-    if (row && row.creative && memory.creative_imagined && memory.creative_imagined.imagined) {
+    if (row && row.creative && ((memory.creative_imagined && memory.creative_imagined.imagined) || (memory.creative_events && memory.creative_events.length))) {
       row.creative.imagined = true;
       const gathered = memory.creative_clauses;
       const lines = ((gathered && gathered.gloss_lines) || []).concat((gathered && gathered.clauses) || []);
