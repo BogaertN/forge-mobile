@@ -257,6 +257,12 @@
       "composite": { "spoke": 16, "held": 6, "n": 22 },
       "fresh": { "spoke": 9, "held": 5, "n": 14, "composite_spoke": 8, "composite_held": 0, "composite_n": 8 },
       "note": "Standing counts are unchanged. A sandbox density is taken from agreeing neighbour figures, or the sim is skipped. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
+    },
+    {
+      "version": "4.9.297",
+      "single": { "spoke": 38, "held": 10, "n": 48 },
+      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "note": "Standing counts are unchanged. A wading continuation keeps the standing consequence. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
     }
   ]
 }

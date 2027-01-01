@@ -1,4 +1,4 @@
-/* 4.9.296: sandbox density is grounded, wading does not float, and prose uses a pronoun after the first mention. */
+/* 4.9.297: sandbox density is grounded, wading does not float, and prose uses a pronoun after the first mention. */
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -33,6 +33,8 @@ function register(C, expect) {
     expect(next.sentences.length > plan.sentences.length, JSON.stringify(next.sentences));
     const added = next.sentences.slice(plan.sentences.length).join(' ');
     expect(added && added !== plan.sentences.join(' '), added);
+    const told = B.prose('heron', [], [], 'narrate', next.sentences, f);
+    expect(/stood in the water/.test(told), told);
   });
   C('R4305', 'a grounded sandbox density still cannot reach memory, facts, or mechanisms', () => {
     WF.clear();
