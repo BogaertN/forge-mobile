@@ -243,6 +243,13 @@
       "composite": { "spoke": 16, "held": 6, "n": 22 },
       "fresh": { "spoke": 9, "held": 5, "n": 14, "composite_spoke": 8, "composite_held": 0, "composite_n": 8 },
       "note": "Standing single moved to 38 spoke and 10 held. Composite standing stays 16 and 6. A fresh set that was not committed spoke 9 of 14, and its 8 composites all spoke. Checkable arithmetic, a translation, a containment, a negation, both licensed kinship inverses, a combustion, and a named-material buoyancy matched. Five single questions held: a missing measure, an unknown phase, an unknown fluid, an unknown substance, and a kinship question whose inverse is not licensed."
+    },
+    {
+      "version": "4.9.295",
+      "single": { "spoke": 38, "held": 10, "n": 48 },
+      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "fresh": { "spoke": 9, "held": 5, "n": 14, "composite_spoke": 8, "composite_held": 0, "composite_n": 8 },
+      "note": "Standing counts are unchanged. A continuation keeps the last story topic. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
     }
   ]
 }
