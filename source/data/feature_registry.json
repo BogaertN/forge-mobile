@@ -1,5 +1,5 @@
 {
-  "version": "4.9.301",
+  "version": "4.9.302",
   "features": [
     {
       "id": "A-01",
@@ -4443,13 +4443,23 @@
         "verify/r4308_suite.js",
         "CONFLICTS.md v4.9.301"
       ]
+    },
+    {
+      "id": "R4309-SANDBOX-QUARANTINE",
+      "name": "Sandbox writes stay sealed and a quarantined dream is previewed",
+      "claim": "Partial",
+      "note": "4.9.302: learning and simulation receipts refuse a sandbox taint. Retiring a quarantined helper previews dream_state_quarantine and writes nothing.",
+      "proof": [
+        "verify/r4309_suite.js",
+        "CONFLICTS.md v4.9.302"
+      ]
     }
   ],
-  "count": 404,
+  "count": 405,
   "claims": {
     "Implemented": 112,
     "Not feasible on phone": 28,
-    "Partial": 208,
+    "Partial": 209,
     "Missing": 9,
     "Out of scope / parked": 47
   }

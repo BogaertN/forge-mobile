@@ -1,3 +1,13 @@
+## v4.9.302 — Sandbox writes stay sealed and a quarantined dream is previewed (Nic, 2 Jan 2027)
+
+**Conflict:** Learning and simulation receipts could keep a sandbox-tainted row, and a quarantined dream retired without the quarantine engine.
+
+**Where:** Learning and simulation receipts refuse a sandbox taint. Retiring a quarantined helper previews the record through dream_state_quarantine. The preview does not write.
+
+**Resolution:** C_min 0.87, Echo 0.85 to speak and 0.97 to write, drift 0.35 with a hard stop at 0.80. No model.
+
+Proof: `verify/r4309_suite.js`.
+
 ## v4.9.301 — Dream branches and Athena claims use the measured engines (Nic, 2 Jan 2027)
 
 **Conflict:** Dream search ranked branches with dummy drift, and Athena gather marked every claim clean with a hardcoded Gilligan label.

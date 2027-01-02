@@ -176,9 +176,16 @@
       recorded_at: new Date().toISOString()
     };
   }
+  function sandboxBlocked(value) {
+    const Box = isNode ? require('./sandbox.js') : root.KSandbox;
+    return Box && Box.blocked ? Box.blocked(value) : null;
+  }
   function record(receipt) {
+    const denied = sandboxBlocked(receipt);
+    if (denied) return denied;
     const row = fromReceipt(receipt);
     if (!row) return { ok: false, rule: 'SIM-EVIDENCE-REFUSED', fact: false, publisher: false };
+    if (sandboxBlocked(row)) return sandboxBlocked(row);
     const doc = load();
     const rows = doc.receipts.filter(r => r && r.id !== row.id);
     rows.push(row);

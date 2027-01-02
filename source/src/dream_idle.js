@@ -613,6 +613,19 @@
       if (row.body.calls_llm === true || row.wrote_confirmed_shared === true || row.body.wrote_confirmed_shared === true) return false;
       return true;
     }
+    function quarantinePreview(row) {
+      const stack = row && row.body && row.body.stack || {};
+      const scored = {
+        candidate_id: row && row.id || 'unknown',
+        epsilon_s: stack.eps,
+        novelty_estimate: 0,
+        coherence_score: stack.integrity,
+        phase_path: []
+      };
+      const Q = isNode ? require('./dream_quarantine.js') : root.KDreamQuarantine;
+      if (Q && Q.preview) return Q.preview(scored);
+      return { status: 'PREVIEW_DEFERRED', engine: 'dream_state_quarantine', candidate_id: scored.candidate_id, truth_support_allowed: false, memory_write_allowed: false, calls_llm: false };
+    }
     function writeCold(agent) {
       const stack = agent.stack || { packet: agent.packet || null, eps: null, eps_unmeasured: false, integrity: null, lane: 'spawn', calls_llm: false, curator: CURATOR_TASKS.indexOf(agent.task) >= 0 };
       const route = coldRoute(stack);
@@ -624,6 +637,7 @@
       };
       const bytes = canon(body);
       const row = { schema: COLD_SCHEMA, id: agent.id, sha256: sha256(bytes), bytes: bytes, body: body, route: route, wrote_confirmed_shared: false, wrote_pack: false, calls_llm: false, retired_at: body.retired_at };
+      if (route === 'dream_state_quarantine_candidate') row.quarantine = quarantinePreview(row);
       cold.push(row);
       if (route === 'dream_state_quarantine_candidate' && typeof opts.onQuarantine === 'function') opts.onQuarantine(row);
       return row;

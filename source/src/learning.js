@@ -33,7 +33,12 @@
     }
     return (MEM = blank());
   }
+  function sandboxBlocked(value) {
+    const Box = isNode ? require('./sandbox.js') : root.KSandbox;
+    return Box && Box.blocked ? Box.blocked(value) : null;
+  }
   function save(doc) {
+    if (sandboxBlocked(doc)) return MEM || blank();
     MEM = Object.assign(blank(), doc, { schema: SCHEMA, calls_llm: false, changes_gates: false });
     const b = backend();
     if (b) { try { b.set(KEY, JSON.stringify(MEM)); } catch (e) { /* the in-memory copy still holds this turn */ } }
@@ -147,6 +152,7 @@
     return roles.filter(r => r.head);
   }
   function noteTurn(text, frame) {
+    if (sandboxBlocked(frame) || sandboxBlocked(text)) return { ok: false, rule: 'SANDBOX-WRITE-BARRIER', wrote: false };
     const doc = load();
     if (frame && frame.parsed && frame.rule !== 'QF-LEARNED' && doc.hold) {
       const noted = noteCorrection(doc.hold, text, frame);
@@ -234,6 +240,7 @@
 
   function noteAdmitted(row) {
     const doc = load();
+    if (sandboxBlocked(row)) return { ok: false, rule: 'SANDBOX-WRITE-BARRIER', wrote: false };
     if (!row || !row.reply) return { ok: false };
     doc.pending = { question: row.question || '', reply: row.reply, coherence: row.coherence, echo: row.echo, drift: row.drift, at: new Date().toISOString() };
     save(doc);

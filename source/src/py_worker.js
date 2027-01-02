@@ -193,6 +193,11 @@ elif op == 'derive_quantitative':
     out = S.derive_quantitative(a.get('problem') or {}, a.get('law') or {}, a.get('derived') or {})
 elif op == 'derive_mechanism':
     out = S.derive_mechanism(a.get('problem') or {}, a.get('law') or {}, a.get('derived') or {})
+elif op == 'dream_quarantine':
+    from rmc_engine_v1.dream_state_quarantine import preview_dream_record
+    out = preview_dream_record(a.get('candidate') or {})
+    out['calls_llm'] = False
+    out['memory_write_allowed'] = False
 elif op == 'explore_drift':
     from rmc_engine_v1.evolutionary_drift_explorer import explore_evolutionary_drift
     out = explore_evolutionary_drift(a.get('report') or {}, max_branches=int(a.get('budget') or 8))
