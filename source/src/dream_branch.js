@@ -1147,12 +1147,54 @@
       question: asked && asked.question || null, calls_llm: false
     };
   }
+  function npPhrase(np) {
+    if (!np) return '';
+    const text = String(np.text || '').trim();
+    if (text) {
+      const words = text.split(/\s+/).filter(Boolean);
+      if (words.length && /^(the|a|an)$/i.test(words[0])) words.shift();
+      return words.join(' ');
+    }
+    const head = headOf(np);
+    return ((np.adjs || []).concat(head ? [head] : [])).join(' ');
+  }
+  function aliasFromClause(topic, clause) {
+    if (!clause || clause.parsed === false) return '';
+    const verb = String((clause.verb && clause.verb.lemma) || clause.kriya || '').toLowerCase();
+    if (verb !== 'refer' && verb !== 'denote') return '';
+    const agent = headOf(clause.kartr || clause.subj);
+    const name = String(topic || '').toLowerCase();
+    if (!agent || (agent !== name && agent !== name + 's')) return '';
+    const directed = (clause.adj || clause.adjuncts || []).find(adj => adj && adj.prep === 'to' && adj.np);
+    const phrase = npPhrase(clause.karma || (clause.roles && clause.roles.karma) || (directed && directed.np));
+    if (!phrase || phrase.toLowerCase() === name) return '';
+    return phrase;
+  }
+  function aliasOf(topic, sentences, forge) {
+    const Q = isNode ? require('./qframe.js') : root.KQFrame;
+    const rows = sentences || [];
+    for (let i = 0; i < rows.length; i++) {
+      const text = String(rows[i] && rows[i].text || rows[i] || '').trim();
+      if (!text) continue;
+      const pieces = [text].concat(text.split(',').map(part => part.trim()).filter(Boolean));
+      for (let p = 0; p < pieces.length; p++) {
+        let clause = null;
+        try { clause = Q && Q.clause ? Q.clause(pieces[p], forge) : null; } catch (e) { clause = null; }
+        const bits = clause && clause.sentences ? clause.sentences : [clause];
+        for (let b = 0; b < bits.length; b++) {
+          const alias = aliasFromClause(topic, bits[b]);
+          if (alias) return alias;
+        }
+      }
+    }
+    return '';
+  }
   function storyTopic() { return lastStory && lastStory.topic ? String(lastStory.topic) : ''; }
   function neighbours(topic, limit) {
     const forge = lastStory && lastStory.forge;
     const lex = forge && forge.lexicon ? forge.lexicon : (!isNode && root.forge && root.forge.lexicon);
     return sisters(lex, topic, limit || 4);
   }
-  const api = { search: search, points: points, questions: questions, consider: consider, imagine: imagine, narrate: narrate, prose: prose, eventPlan: eventPlan, scenePlan: scenePlan, framesOf: framesOf, continueStory: continueStory, storyTopic: storyTopic, neighbours: neighbours, resolve: resolve, readExplorer: readExplorer };
+  const api = { search: search, points: points, questions: questions, consider: consider, imagine: imagine, narrate: narrate, prose: prose, eventPlan: eventPlan, scenePlan: scenePlan, framesOf: framesOf, aliasOf: aliasOf, continueStory: continueStory, storyTopic: storyTopic, neighbours: neighbours, resolve: resolve, readExplorer: readExplorer };
   if (isNode) module.exports = api; else root.KDreamBranch = api;
 })(typeof self !== 'undefined' ? self : this);
