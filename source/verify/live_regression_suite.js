@@ -53,6 +53,14 @@ T('a satellite orbit plans the astronomy solver', () => {
   const p = plan('What happens if a satellite orbits Earth at 400 km?');
   expect(p.ok === true && p.solver === 'astronomy_ondevice', JSON.stringify({ ok: p.ok, reason: p.reason, solver: p.solver }));
 });
+T('the phone Python bundle carries this engine', () => {
+  const bundle = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/py/rmc_engine_bundle.json'), 'utf8')).files;
+  for (const file of ['sim_device.py', 'sim_karaka.py', 'sim_scene.py', 'athena_gate.py', 'source_trust.py']) {
+    expect(bundle['rmc_engine_v1/' + file] === fs.readFileSync(path.join(ROOT, 'engine/rmc_engine_v1/' + file), 'utf8'), file);
+  }
+  const sri = 'sha384-' + require('crypto').createHash('sha384').update(fs.readFileSync(path.join(ROOT, 'data/py/rmc_engine_bundle.json'))).digest('base64');
+  expect(fs.readFileSync(path.join(ROOT, 'src/rmc_client.js'), 'utf8').indexOf(sri) >= 0, sri);
+});
 T('a godwit story keeps more than one parsed event', () => {
   const f = forge();
   const lines = [
