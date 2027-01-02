@@ -102,7 +102,7 @@ def _attach_ondevice_sim(payload: dict[str, Any]) -> None:
         from rmc_engine_v1.sim_device import plan as _plan_prop
         question = str(payload.get("question") or "")
         planned = _plan_prop(question, frame, memory=list((payload.get("memory") or {}).get("phone") or []) if isinstance(payload.get("memory"), dict) else [])
-        if not (planned.get("ok") and planned.get("solver") in ("rdkit_wasm", "chemistry_ondevice", "thermal_ondevice", "biology_ondevice", "quantum_ondevice")):
+        if not (planned.get("ok") and planned.get("solver") in ("rdkit_wasm", "chemistry_ondevice", "thermal_ondevice", "biology_ondevice", "quantum_ondevice", "circuits_wasm")):
             return
         wants = True
     if not wants:
@@ -899,7 +899,8 @@ def _run_once(payload: dict[str, Any] | None = None) -> dict[str, Any]:
             from rmc_engine_v1 import question_frame as _qf_unknown
             frame = _qf_unknown.current() if isinstance(_qf_unknown.current(), dict) else {}
             names = [str(n).strip() for n in (frame.get("unknown_names") or []) if str(n).strip()]
-            if names and str(frame.get("wh") or "") in ("what", "who"):
+            scored = str((echo or {}).get("output_text") or "").strip() if isinstance(echo, dict) else ""
+            if names and not scored and str(frame.get("wh") or "") in ("what", "who"):
                 name = names[0]
                 reply = ("Who is " if str(frame.get("wh") or "") == "who" else "What is ") + name + "?"
                 answer_path = "ask"

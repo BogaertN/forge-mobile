@@ -67,6 +67,8 @@
     if (!w.length) return out;
     const slot = slotOf ? slotOf(question) : null; let m = new RegExp('^(?:what|which)\\s+(' + W + '+)\\s+(?:is|are|was|were)\\s+(.+)$', 'u').exec(low);
     if (slot && m && m[1] === slot.word) { const np = normNp(m[2]); return { relation: 'attribute', subject: np, head: np.length ? np[np.length - 1] : '', about: content(np), slot: slot.word, verb: '' }; }
+    const circuit = low.split(/\s+/);
+    if (circuit[0] === 'what' && circuit.indexOf('current') >= 0 && circuit.some(w => w === 'volt' || w === 'volts' || w === 'ohm' || w === 'ohms' || w === 'resistor')) return { relation: 'quantity', subject: ['current'], head: 'current', about: ['current'], verb: '' };
     m = /^(?:what|who)\s+(?:is|are|was|were)\s+(.+)$/.exec(low);
     if (m) { const np = normNp(m[1]);
       if (!np.length || ['of', 'in', 'on', 'for', 'with', 'from', 'about', 'like', 'made', 'called'].indexOf(np[np.length - 1]) >= 0 || ['it', 'that', 'this', 'there', 'you', 'i', 'we', 'they', 'he', 'she'].indexOf(np[0]) >= 0) return out;
