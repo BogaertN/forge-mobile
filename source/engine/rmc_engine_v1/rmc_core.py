@@ -1209,7 +1209,7 @@ def preselect_pools(payload: dict[str, Any]) -> dict[str, Any]:
             # uses ranks it as the asked subject's copula. Concept intersection stays
             # the path for every other question.
             defines = int(_define_rank(ask_rel, str(row.get("text") or "")).get("rank") or 0) if reads_definition else 0
-            if met or defines:
+            if met or (defines and not asked):
                 specific = sum(1 for c in met if c.startswith("A."))
                 hits.append(((_trusted(row), specific, defines), str(row.get("id") or ""), row, sorted(met)))
         hits.sort(key=lambda h: (-h[0][0], -h[0][2], -h[0][1], h[1]))
