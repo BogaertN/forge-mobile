@@ -54,7 +54,7 @@ function register(C, expect) {
     const env = Object.assign({}, process.env, { PYTHONPATH: [path.join(ROOT, 'engine'), ROOT, path.join(ROOT, '_mathlibs')].join(path.delimiter) });
     const proc = cp.spawnSync('python3', ['-c', py], { cwd: ROOT, env, encoding: 'utf8' });
     const row = JSON.parse(proc.stdout.trim());
-    expect(proc.status === 0 && row.library === false && row.chair === true && row.hall === false && row.table === true && row.bank === false && row.bottle === true && row.bottle5 === true, proc.stdout + proc.stderr);
+    expect(proc.status === 0 && row.library === false && row.chair === true && row.hall === false && row.table === true && row.bank === false && row.bottle === true && row.bottle5 === false, proc.stdout + proc.stderr);
   });
   C('R4283', 'a story keeps the asked noun and cites its class', () => {
     const story = ask('Tell a story about a mink.', ['A mink is a mammal.']);

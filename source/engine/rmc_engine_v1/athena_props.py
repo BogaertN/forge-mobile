@@ -180,9 +180,89 @@ def _children() -> dict[str, list[str]]:
     return kids
 
 
-def _known_heights() -> dict[str, float]:
-    """Admitted typical heights of named bodies. A radius is the diameter, the body's own extent."""
-    return {}
+_SIZE_WORLD: dict[str, dict[str, Any]] = {}
+
+
+def _height_samples(head: str, http: Http = _http) -> dict[str, list[float]]:
+    """Heights two publishers actually measured for this kind. A median is not invented here."""
+    want = str(head or "").strip().lower()
+    found: dict[str, list[float]] = {}
+    if not want:
+        return found
+    q = urllib.parse.quote(want)
+    try:
+        search = json.loads(http(f"https://api.vam.ac.uk/v2/objects/search?q={q}&page_size=8"))
+        vals = []
+        for hit in (search.get("records") or [])[:6]:
+            sysn = hit.get("systemNumber")
+            if not sysn:
+                continue
+            obj = json.loads(http(f"https://api.vam.ac.uk/v2/object/{urllib.parse.quote(str(sysn))}"))
+            rec = obj.get("record") or {}
+            title = " ".join(str(rec.get(k) or hit.get(k) or "") for k in ("_primaryTitle", "objectType"))
+            if want not in title.lower() or _SKIP.search(title):
+                continue
+            for d in rec.get("dimensions") or []:
+                if str(d.get("dimension") or "").lower() not in ("height", "h"):
+                    continue
+                metres = _cm(_num_text(d.get("value")) or -1, str(d.get("unit") or ""))
+                if metres and metres > 0:
+                    vals.append(metres)
+        if vals:
+            found["vam"] = vals
+    except Exception:
+        pass
+    try:
+        data = json.loads(http("https://api.artic.edu/api/v1/artworks/search?q=" + q + "&limit=20&fields=id,title,dimensions,classification_title,artwork_type_title")).get("data") or []
+        vals = []
+        for art in data:
+            title = str(art.get("title") or "")
+            if want not in title.lower() or _SKIP.search(title):
+                continue
+            text = str(art.get("dimensions") or "")
+            cm = re.findall(r"(\d+(?:\.\d+)?)\s*×\s*(\d+(?:\.\d+)?)(?:\s*×\s*(\d+(?:\.\d+)?))?\s*cm", text)
+            if not cm:
+                continue
+            metres = float(cm[0][0]) / 100.0
+            if metres > 0:
+                vals.append(metres)
+        if vals:
+            found["artic"] = vals
+    except Exception:
+        pass
+    return found
+
+
+def size_facts(head: str) -> dict[str, Any]:
+    """Admitted size facts for a kind. The world model is read first. Athena gathers only when it is empty."""
+    key = str(head or "").strip().lower()
+    cached = _SIZE_WORLD.get(key)
+    if cached:
+        return cached
+    samples = _height_samples(key)
+    publishers = sorted(samples)
+    heights = [h for pub in publishers for h in samples[pub]]
+    row = {
+        "head": key,
+        "publishers": publishers,
+        "heights": heights,
+        "admitted": len(publishers) >= 2 and len(heights) >= 2,
+        "calls_llm": False,
+    }
+    if row["admitted"]:
+        _SIZE_WORLD[key] = row
+    return row
+
+
+def gilligan_scale(height: float, facts: dict[str, Any]) -> dict[str, Any]:
+    """Gilligan's outlier check. A height outside the measured range is a counterexample."""
+    heights = [float(h) for h in (facts.get("heights") or []) if isinstance(h, (int, float))]
+    if not facts.get("admitted") or len(heights) < 2:
+        return {"ok": False, "reason": "unverifiable_scale", "calls_llm": False}
+    lo, hi = min(heights), max(heights)
+    if height < lo or height > hi:
+        return {"ok": False, "reason": "counterexample", "lo": lo, "hi": hi, "calls_llm": False}
+    return {"ok": True, "reason": "inside_measured_range", "lo": lo, "hi": hi, "calls_llm": False}
 
 
 def _syn_lemmas() -> dict[str, list[str]]:
@@ -295,16 +375,12 @@ def kind_accepts(head: str, rows: list[dict[str, Any]]) -> bool:
             sid = sids[i]
             physical_lemmas = set(_chain_lemmas(sid))
             break
-    samples = _family_heights(sid, head) if sid else None
-    if samples:
-        return _fits(height, samples)
-    # No measured kin. A structure, or a physical sense that is not a furnishing, is held
-    # rather than given an invented metre cutoff. A seat or a table keeps the height.
     if structure:
         return False
     if abstract and not (physical_lemmas & {"furniture", "seat", "tableware", "vessel", "container", "furnishing"}):
         return False
-    return True
+    # Only a measured range from two publishers admits or rejects. No range is unverifiable, so the claim is held.
+    return gilligan_scale(height, size_facts(head)).get("ok") is True
 
 
 def gilligan(facts: list[dict[str, Any]]) -> dict[str, Any]:

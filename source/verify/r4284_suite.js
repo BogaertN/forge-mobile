@@ -55,7 +55,7 @@ print(json.dumps({"queried": fanned["queried"], "clauses": got["clauses"], "admi
     row.clauses.forEach(c => { by[c.text] = c; });
     expect(by['A quagga is a zebra.'].admitted === true && by['A quagga is a zebra.'].source_count === 2 && by['A quagga is a zebra.'].fact === true, JSON.stringify(by['A quagga is a zebra.']));
     expect(by['A widgeon is a duck.'].single_source === true && by['A widgeon is a duck.'].fact === false && by['A widgeon is a duck.'].source_count === 1, JSON.stringify(by['A widgeon is a duck.']));
-    expect(by['A bottle is 5 meters tall.'].admitted === true && by['A bottle is 5 meters tall.'].scale === 'ok', JSON.stringify(by['A bottle is 5 meters tall.']));
+    expect(by['A bottle is 5 meters tall.'].admitted === false && by['A bottle is 5 meters tall.'].scale === 'held', JSON.stringify(by['A bottle is 5 meters tall.']));
     expect(by['A chair is 0.9 meters tall.'].admitted === true && by['A chair is 0.9 meters tall.'].fact === true, JSON.stringify(by['A chair is 0.9 meters tall.']));
     expect(row.supabase === false, 'no hosted write');
   });
