@@ -309,7 +309,9 @@
     const property = frame0 && frame0.kriya === 'be' && frame0.kartr && /^(weight|mass|formula|structure)$/.test(String(frame0.kartr.head || ''));
     const orbit = frame0 && frame0.kartr && frame0.kartr.head === 'period' && frame0.kartr.of && frame0.kartr.of.head === 'satellite';
     const placed = frame0 && frame0.kartr && frame0.kartr.head === 'period' && frame0.kartr.owner && rememberedAbove(memory, frame0.kartr.owner.head);
-    if (!(frame0 && (frame0.rule === 'QF-WHAT-HAPPENS-IF' || frame0.conditional || property || orbit || placed)) && !GATE.test(q)) return null;
+    const words = q.toLowerCase().split(' ').map(word => word.replace('?', '').replace('.', '').replace(',', ''));
+    const circuitAsk = words.indexOf('current') >= 0 && words.some(word => word === 'volt' || word === 'volts' || word === 'ohm' || word === 'ohms' || word === 'resistor');
+    if (!(frame0 && (frame0.rule === 'QF-WHAT-HAPPENS-IF' || frame0.conditional || property || orbit || placed)) && !GATE.test(q) && !circuitAsk) return null;
     const t0 = Date.now();
     let out;
     let refitAfter = false;

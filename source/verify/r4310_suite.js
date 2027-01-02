@@ -1,4 +1,4 @@
-/* 4.9.308: etymology and naming frames stay out of a story, an infinitive keeps its to, and wintering keeps its location role. */
+/* 4.9.309: etymology and naming frames stay out of a story, an infinitive keeps its to, and wintering keeps its location role. */
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const LEX = require(ROOT + '/data/lexicon.json');
