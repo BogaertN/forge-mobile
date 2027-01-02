@@ -445,8 +445,25 @@ def _walk_clauses(cl: Any):
     yield cl
 
 
+def _role_heads(frame: dict[str, Any] | None) -> set[str]:
+    found: set[str] = set()
+    if not isinstance(frame, dict):
+        return found
+    for role in ("kartr", "karma", "pred", "subj"):
+        node = frame.get(role)
+        if not isinstance(node, dict):
+            continue
+        head = node.get("head")
+        if isinstance(head, list):
+            head = head[-1] if head else ""
+        text = str(head or node.get("text") or "").strip().lower()
+        if text:
+            found.add(text.split()[-1])
+    return found
+
+
 def _sim_about(sim: dict[str, Any], heads: list[str], facts: list[dict[str, Any]]) -> bool:
-    """A simulator result belongs when resonance recall finds the topic or a fact concept in it."""
+    """A simulator result belongs when resonance recall, or the parsed frame heads, lock it to the topic."""
     from rmc_engine_v1.resonance_recall import _concept_ids, question_concepts
     blob = str(sim.get("question") or "") + " " + str(sim.get("text") or "")
     found = _concept_ids(blob) | question_concepts(blob)
@@ -455,7 +472,16 @@ def _sim_about(sim: dict[str, Any], heads: list[str], facts: list[dict[str, Any]
         wanted |= _concept_ids(str(head or "")) | question_concepts(str(head or ""))
     for fact in facts:
         wanted |= _concept_ids(str(fact.get("text") or ""))
-    return bool(found and wanted and (found & wanted))
+    if found and wanted:
+        return bool(found & wanted)
+    parsed = set(str(head or "").strip().lower() for head in heads if str(head or "").strip())
+    for fact in facts:
+        parsed |= _role_heads(fact.get("clause") if isinstance(fact.get("clause"), dict) else None)
+    sim_heads = _role_heads(sim.get("clause") if isinstance(sim.get("clause"), dict) else None)
+    if not sim_heads:
+        from rmc_engine_v1.athena_gate import frame_of
+        sim_heads = _role_heads(frame_of(str(sim.get("question") or ""))) | _role_heads(frame_of(str(sim.get("text") or "")))
+    return bool(parsed and sim_heads and (parsed & sim_heads))
 
 
 def _fact_picture(facts: list[dict[str, Any]], topic: str | None) -> dict[str, Any]:

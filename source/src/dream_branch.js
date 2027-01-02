@@ -952,7 +952,8 @@
       surface: surface,
       propn: np.propn || null,
       text: np.text || '',
-      quant: np.quant || null
+      quant: np.quant || null,
+      infinitive: np.infinitive === true
     };
   }
   function grammarNp(np) {
@@ -1024,6 +1025,13 @@
     });
     return words;
   }
+  function namingVerb(lemma) {
+    const name = String(lemma || '').toLowerCase();
+    return name === 'mean' || name === 'name' || name === 'call' || name === 'derive' || name === 'denote' || name === 'term' || name === 'dub' || name === 'refer';
+  }
+  function namingSection(section) {
+    return /etymolog|nomenclat|^(names?)$/.test(String(section || '').toLowerCase());
+  }
   function fleeVerb(lex, lemma) {
     const name = String(lemma || '').toLowerCase();
     if (name === 'flee' || name === 'hide' || name === 'escape') return true;
@@ -1062,7 +1070,7 @@
   function frameFromClause(topic, text, clause, row, forge) {
     const lex = lexOf(forge);
     const verb = String((clause && ((clause.verb && clause.verb.lemma) || clause.kriya)) || '').toLowerCase();
-    if (!verb) return null;
+    if (!verb || namingVerb(verb)) return null;
     let agent = headOf(clause.kartr || clause.subj) || String(topic || '');
     if (agent === 'they' || agent === 'it' || agent === 'these' || agent === 'those') agent = String(topic || agent);
     const patientNp = npKeep(clause.karma || (clause.roles && clause.roles.karma));
@@ -1073,13 +1081,24 @@
     let locationNp = null;
     let time = '';
     let prep = '';
+    let placeRank = 0;
     adjuncts.forEach(adj => {
       const role = String(adj.role || '');
       const noun = headOf(adj.np);
       if (!noun || noun === 'non-stop' || noun === 'about' || noun === 'nonstop') return;
-      if (role === 'kala' || adj.prep === 'during' || noun === 'spring' || noun === 'summer' || noun === 'autumn' || noun === 'winter' || noun === 'night' || noun === 'day' || noun === 'morning' || noun === 'evening') time = noun;
-      else if (adj.prep === 'to' || adj.prep === 'from') { location = noun; locationNp = npKeep(adj.np); prep = adj.prep; }
-      else if (!location) { location = noun; locationNp = npKeep(adj.np); prep = adj.prep || 'in'; }
+      if (role === 'kala' || adj.prep === 'during' || noun === 'spring' || noun === 'summer' || noun === 'autumn' || noun === 'winter' || noun === 'night' || noun === 'day' || noun === 'morning' || noun === 'evening') { time = noun; return; }
+      const prepNow = String(adj.prep || '');
+      let rank = 0;
+      if (role === 'adhikarana' || prepNow === 'in' || prepNow === 'on' || prepNow === 'at' || prepNow === 'into' || prepNow === 'through') rank = 3;
+      else if (prepNow === 'to') rank = 2;
+      else if (prepNow === 'from' || role === 'apadana') rank = (verb === 'migrate' || verb === 'move' || verb === 'flee' || verb === 'come') ? 1 : 0;
+      else if (prepNow) rank = 1;
+      if (rank > placeRank) {
+        placeRank = rank;
+        location = noun;
+        locationNp = npKeep(adj.np);
+        prep = prepNow || 'in';
+      }
     });
     const on = adjuncts.find(adj => adj && (adj.prep === 'on' || adj.prep === 'of' || adj.prep === 'for') && headOf(adj.np));
     let foodNp = (!patientNp && on && (verb === 'feed' || verb === 'eat' || verb === 'prey' || verb === 'hunt')) ? npKeep(on.np) : patientNp;
@@ -1109,6 +1128,7 @@
       action: verb,
       patient: food || patient || '',
       patient_np: foodNp || patientNp,
+      infinitive: !!(patientNp && patientNp.infinitive),
       location: location,
       location_np: locationNp,
       prep: prep || 'in',
@@ -1178,6 +1198,7 @@
       const bare = piece.match(/^(feed|live|breed|migrate|nest|eat|wade|hunt|prey|frequent)(s)?\b(.*)$/i);
       if (ing) {
         const stem = ingStem(ing[1] + 'ing', lex) || (ing[1] + ( /e$/.test(ing[1]) ? '' : 'e'));
+        if (namingVerb(stem) || namingVerb(ing[1]) || namingVerb(ing[1] + 'e')) return '';
         piece = 'A ' + name + ' ' + stem + 's' + ing[2];
       } else if (bare) {
         const G = grammar();
@@ -1242,7 +1263,7 @@
     const frames = [];
     (clauses || []).forEach(row => {
       const text = String(row && row.text || row || '').trim();
-      if (!text) return;
+      if (!text || namingSection(row && row.section)) return;
       const variants = [text].concat(simplifySentences(topic, text, forge)).concat(winteringSentence(topic, text, forge));
       variants.forEach(variant => {
         let clause = null;
@@ -1261,7 +1282,7 @@
           const kept = frame && !frame.dropped ? frame : null;
           [kept, extra].forEach(item => {
             if (!item || item.action === 'be' || item.action === 'have' || item.action === 'tend' || item.action === 'distinguish' || item.action === 'can' || item.action === 'consist' || item.action === 'range' || item.action === 'vary' || item.action === 'know') return;
-            if (item.action === 'include' || item.action === 'consist' || item.action === 'enjoy' || item.action === 'alter' || item.action === 'record' || item.action === 'distinguish') return;
+            if (namingVerb(item.action) || item.action === 'include' || item.action === 'consist' || item.action === 'enjoy' || item.action === 'alter' || item.action === 'record' || item.action === 'distinguish') return;
             if (item.kind === 'event' && !item.location && !item.patient && !item.time) return;
             if (frames.every(old => old.text !== item.text && !(old.action === item.action && old.location === item.location && old.patient === item.patient))) frames.push(item);
           });
@@ -1293,9 +1314,14 @@
       else clause.adj = [{ prep: frame.prep || 'in', np: where }];
       if (frame.time) clause.adj = (clause.adj || []).concat([{ prep: 'during', np: { head: [frame.time] } }]);
     } else {
-      if (food && frame.patient && frame.patient !== frame.location && frame.patient !== 'south' && frame.patient !== 'north' && frame.patient !== 'east' && frame.patient !== 'west') clause.roles = { karma: food };
+      if (frame.infinitive && frame.patient) {
+        const G = grammar();
+        if (!G || !G.CTRL_INF || !G.CTRL_INF.has(frame.action)) return '';
+        clause.roles = { karma: { inf: { verb: { lemma: frame.patient, nf: 'inf' } } } };
+      } else if (food && frame.patient && frame.patient !== frame.location && frame.patient !== 'south' && frame.patient !== 'north' && frame.patient !== 'east' && frame.patient !== 'west') clause.roles = { karma: food };
       const adj = [];
-      if (where) adj.push({ prep: (frame.location === 'south' || frame.location === 'north' || frame.location === 'east' || frame.location === 'west') ? 'to' : (frame.prep || 'in'), np: (frame.location === 'south' || frame.location === 'north' || frame.location === 'east' || frame.location === 'west') ? { det: 'the', head: [frame.location] } : where });
+      const placePrep = (frame.action === 'winter' && frame.prep === 'from') ? 'in' : (frame.prep || 'in');
+      if (where) adj.push({ prep: (frame.location === 'south' || frame.location === 'north' || frame.location === 'east' || frame.location === 'west') ? 'to' : placePrep, np: (frame.location === 'south' || frame.location === 'north' || frame.location === 'east' || frame.location === 'west') ? { det: 'the', head: [frame.location] } : where });
       if (frame.time) adj.push({ prep: frame.time === 'winter' || frame.time === 'spring' || frame.time === 'summer' || frame.time === 'autumn' ? 'in' : 'during', np: { head: [frame.time] } });
       if (adj.length) clause.adj = adj;
     }

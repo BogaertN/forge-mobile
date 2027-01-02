@@ -529,7 +529,7 @@ async function say(text) { if (lexState.core === 'loading') { queue.push(text); 
           const gathered = memory.creative_clauses;
           const lines = ((gathered && gathered.gloss_lines) || []).concat((gathered && gathered.clauses) || []);
           if (gathered && gathered.gloss) lines.push({ text: gathered.gloss });
-          (gathered && gathered.open_lines || []).forEach(text => lines.push({ text: text, open: true }));
+          (gathered && gathered.open_lines || []).forEach(item => lines.push({ text: item && item.text || item, section: item && item.section || '', open: true }));
           const frames = gathered && gathered.frames;
           const plan = (creativeFrame && creativeFrame.continuation && KDreamBranch.continueStory)
             ? KDreamBranch.continueStory(gathered && gathered.topic, lines, forge, memory.creative_sims)

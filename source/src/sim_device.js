@@ -779,7 +779,7 @@
           take = section === 'lead' || sectionWanted(section);
           continue;
         }
-        if (!take) continue;
+        if (!take || /etymolog|nomenclat|^(names?)$/.test(section)) continue;
         const parts = line.split(/(?<=[.!?])\s+/);
         for (let p = 0; p < parts.length && kept.length < 24; p++) {
           const raw = parts[p].trim();
@@ -787,21 +787,22 @@
           if (!aboutTopic(title, raw) && section === 'lead') continue;
           if (!aboutTopic(title, raw) && !/^(they|it|this|these|those|some|many|most)\b/i.test(raw)) continue;
           const spoken = rewriteTopic(title, raw);
-          if (kept.indexOf(spoken) < 0) kept.push(spoken);
+          if (!kept.some(row => row && row.text === spoken)) kept.push({ text: spoken, section: section });
         }
       }
       let alias = '';
       const redirected = redirects.find(row => row && row.to && String(row.to).toLowerCase() !== title.toLowerCase());
       if (redirected) alias = String(redirected.to);
       if (!alias && page.pageprops && Object.prototype.hasOwnProperty.call(page.pageprops, 'disambiguation')) alias = disambiguationTarget(title, page);
-      if (!alias && root.KDreamBranch && KDreamBranch.aliasOf) alias = KDreamBranch.aliasOf(title, kept, root.forge);
+      if (!alias && root.KDreamBranch && KDreamBranch.aliasOf) alias = KDreamBranch.aliasOf(title, kept.map(row => row && row.text || row), root.forge);
       if (!alias) alias = await wikidataAlias(title);
       if (!follow && alias && alias.toLowerCase() !== title.toLowerCase()) {
         const more = await topicSentences(alias, true);
         const followed = [];
-        more.forEach(text => {
+        more.forEach(item => {
+          const text = item && item.text ? item.text : item;
           const spoken = renamePhrase(text, alias, title);
-          if (spoken && followed.indexOf(spoken) < 0 && kept.indexOf(spoken) < 0) followed.push(spoken);
+          if (spoken && !followed.some(row => row.text === spoken) && !kept.some(row => (row && row.text || row) === spoken)) followed.push({ text: spoken, section: item && item.section || 'lead' });
         });
         return followed.concat(kept).slice(0, 24);
       }
@@ -1022,7 +1023,7 @@
         got.gloss_lines = glosses.map(text => ({ text: text, single_source: true, fact: false, admitted: false }));
         got.open_lines = openLines;
         try {
-          if (root.KDreamBranch && KDreamBranch.framesOf) got.frames = KDreamBranch.framesOf(topic, (got.clauses || []).concat(openLines.map(text => ({ text: text, open: true, single_source: true, fact: false }))), root.forge);
+          if (root.KDreamBranch && KDreamBranch.framesOf) got.frames = KDreamBranch.framesOf(topic, (got.clauses || []).concat(openLines.map(item => ({ text: item && item.text || item, section: item && item.section || '', open: true, single_source: true, fact: false }))), root.forge);
         } catch (e) { got.frames = []; }
         try {
           const Dream = root.KDreamBranch, Mech = root.KMechanisms;
@@ -1042,7 +1043,7 @@
       if (Dream && Dream.imagine && Mech && Mech.admitted) imagined = Dream.imagine(topic, Mech.admitted(), fitted);
     } catch (e) { imagined = null; }
     let frames = [];
-    try { if (root.KDreamBranch && KDreamBranch.framesOf) frames = KDreamBranch.framesOf(topic, fitted.concat(openLines.map(text => ({ text: text, open: true, single_source: true, fact: false }))), root.forge); } catch (e) { frames = []; }
+    try { if (root.KDreamBranch && KDreamBranch.framesOf) frames = KDreamBranch.framesOf(topic, fitted.concat(openLines.map(item => ({ text: item && item.text || item, section: item && item.section || '', open: true, single_source: true, fact: false }))), root.forge); } catch (e) { frames = []; }
     return { topic: topic, atoms: [], queried: fetched.queried || ['oewn'], admitted: 0, single: fitted.length, clauses: fitted, open_lines: openLines, frames: frames, imagined: imagined && imagined.story ? imagined : null, calls_llm: false, supabase_write: false, creative_persisted: false };
   }
   async function prepareCreative(memory, question, frame) {
