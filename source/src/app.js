@@ -7,7 +7,7 @@ const forge = KForge.ForgeKernel({ store: KKernel.MemoryStore(backend), formatTi
 window.KRKMLive = window.KRKM ? KRKM.create({ store: { get: k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set: (k, v) => localStorage.setItem(k, JSON.stringify(v)) }, now: () => Date.now(), forge: forge }) : null;
 const BUILD = window.FORGE_BUILD || { version: 'dev', built: '', tests: null };
 $('#buildNote').textContent = 'build ' + BUILD.version + ' · no LLM · forge2 contract spine · reconstructed Doc 2 / MSM-v1';
-const lexState = { core: 'loading', ext: 'pending' }; const queue = []; const lexData = {};
+const lexState = { core: 'loading', ext: 'pending' }; const queue = []; const lexData = {}; let sharedReady = false;
 async function gunzipBytes(bytes) { if (typeof DecompressionStream === 'undefined') throw new Error('no DecompressionStream'); const ds = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')); return JSON.parse(await new Response(ds).text()); }
 const b64bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
 async function loadTier(file, inlineVar) { if (window[inlineVar]) return gunzipBytes(b64bytes(window[inlineVar]));
@@ -40,10 +40,12 @@ async function ensureConfirmedShared(opts) {
 window.ensureConfirmedShared = ensureConfirmedShared;
 window.ensureSharedKnowledge = ensureConfirmedShared;
 (async () => { try { lexData.core = await loadTier('lexicon', 'KLEX_CORE_GZ'); forge.attachLexicon(lexData.core, 'core'); lexState.core = 'ok'; } catch (e) { lexState.core = 'seed only'; }
-  lexBadge(); window.FORGE_READY_MS = Math.round(performance.now()); const q = queue.splice(0); q.forEach(say);
-  try { await ensureConfirmedShared(); } catch (e) { /* offline last-good stays */ }
+  lexBadge(); window.FORGE_READY_MS = Math.round(performance.now());
+  /* Pack rows are parsed when they are pulled. The extended lexicon has to be attached first, or a row such as "herons are long-legged wading birds" is dropped and never retried. */
   lexState.ext = 'loading'; lexBadge(); try { lexData.ext = await loadTier('lexicon-ext', 'KLEX_EXT_GZ'); forge.attachLexicon(lexData.ext, 'ext'); lexState.ext = 'ok'; } catch (e) { lexState.ext = 'unavailable'; } lexBadge(); refreshChrome();
-  lexState.pro = 'loading'; lexBadge(); try { forge.attachLexicon(await loadTier('lexicon-pro', 'KLEX_PRO_GZ'), 'pro'); lexState.pro = 'ok'; } catch (e) { lexState.pro = 'unavailable'; } lexBadge(); refreshChrome(); })();
+  lexState.pro = 'loading'; lexBadge(); try { forge.attachLexicon(await loadTier('lexicon-pro', 'KLEX_PRO_GZ'), 'pro'); lexState.pro = 'ok'; } catch (e) { lexState.pro = 'unavailable'; } lexBadge(); refreshChrome();
+  try { await ensureConfirmedShared(); } catch (e) { /* offline last-good stays */ }
+  sharedReady = true; const q = queue.splice(0); q.forEach(say); })();
 function renderIdeasTab() { const box = $('#ideasList'); if (!box) return; box.innerHTML = ideaCard() + '<div class="discover" data-discover="invent-compose">invent a hypothesis · compose that idea · suppose</div>'; }
 const RENDER = { echoforge: () => window.renderBench && window.renderBench(), custody: () => window.renderCustody && window.renderCustody(), memory: renderMem, ideas: renderIdeasTab, vault: () => { renderVault(); if (window.renderVaultExtra) window.renderVaultExtra(); }, library: renderLex, audit: renderAudit, status: renderStatus };
 function openTab(t) { $$('#tabs button').forEach(x => { x.classList.toggle('on', x.dataset.tab === t); x.setAttribute('aria-selected', x.dataset.tab === t ? 'true' : 'false'); }); $$('.tab').forEach(x => x.classList.toggle('on', x.id === t)); if (RENDER[t]) RENDER[t](); refreshChrome(); window.scrollTo(0, 0); }
@@ -378,7 +380,7 @@ async function engineReady() {
   }
   return !!(window.KRMCCore && KRMCCore.run && window.forge);
 }
-async function say(text) { if (lexState.core === 'loading') { queue.push(text); return; }
+async function say(text) { if (lexState.core === 'loading' || !sharedReady) { queue.push(text); return; }
   const log = $('#log'); log.insertAdjacentHTML('beforeend', '<div class="msg user">' + esc(text) + '</div>');
   let qtext = text; let askCtx = {}; let simSpecific = false; let simSupplement = null;
   if (pendingAsk && pendingAsk.kind === 'clause') {
@@ -492,6 +494,13 @@ async function say(text) { if (lexState.core === 'loading') { queue.push(text); 
      * causal facts as before. */
     /* 4.9.245: the simulators run on this phone first (KSimDevice: Pyodide SymPy/SciPy/Biopython/astropy and WASM
      * MuJoCo/RDKit/ngspice). Heavy CFD / Hartree-Fock asks go to the Home PC Simulator if one is set, else they hold. */
+    const whenText = window.KSimDevice && KSimDevice.sceneWhen ? KSimDevice.sceneWhen(qtext) : '';
+    if (whenText) {
+      stats.held++;
+      askCard('sim', esc(whenText), 'scene-when');
+      refreshChrome();
+      return { ok: true, held: true, reply: whenText, product_reply: false, scene_when: true, calls_llm: false };
+    }
     const simReceipt = window.KSimDevice ? await KSimDevice.simulate(qtext, memory, simSpecific, simSupplement) : await simulateViaRouter(qtext);
     if (simReceipt && simReceipt.asked) qtext = simReceipt.asked;
     if (simReceipt && simReceipt.status === 'ask' && simReceipt.ask && window.KSenses) {

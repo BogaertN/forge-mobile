@@ -1,3 +1,11 @@
+## v4.9.312 — A measured scene keeps its clock time, and shared packs wait for the lexicon (Nic, 2 Jan 2027)
+
+**Conflict:** A later turn could not say when a measured scene happened. A fresh page pulled shared packs while only the core lexicon was attached, so a heron row failed to parse and the definition gap never fired.
+
+**Where:** A successful measurement is kept with its clock time. Ask waits until the extended and complete lexicons are attached and the shared packs are pulled. C_min stays 0.87.
+
+**Resolution:** "When did I push the crate?" names the stored measurement time. A fresh page can admit the heron row and speak "A heron is a bird." after two publishers agree.
+
 ## v4.9.311 — The phone shows the same ask as the engine, and a heron definition needs two publishers (Nic, 2 Jan 2027)
 
 **Conflict:** The live page held Zorland and asked for the scene of a crate, while the engine asked what Zorland is and what happened to the crate. A measured crate carried "at the top" in its name. Heron stayed held because only WordNet counted.
