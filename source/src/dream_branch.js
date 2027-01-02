@@ -1019,8 +1019,9 @@
   function paragraphOf(sentences) {
     const rows = (sentences || []).filter(Boolean);
     if (rows.length <= 2) return rows.length ? [rows.join(' ')] : [];
-    const cut = Math.max(1, Math.ceil(rows.length / 3));
-    return [rows.slice(0, cut).join(' '), rows.slice(cut, cut * 2).join(' '), rows.slice(cut * 2).join(' ')].filter(Boolean);
+    const first = Math.max(1, Math.floor(rows.length / 3));
+    const second = Math.max(first + 1, Math.floor((rows.length * 2) / 3));
+    return [rows.slice(0, first).join(' '), rows.slice(first, second).join(' '), rows.slice(second).join(' ')].filter(Boolean);
   }
   function continueStory(topic, clauses, forge, sims) {
     const prior = lastStory && (!topic || lastStory.topic === topic) ? { topic: lastStory.topic, clauses: lastStory.clauses, forge: lastStory.forge, frames: (lastStory.frames || []).slice(), branch: { sentences: (lastStory.branch.sentences || []).slice(), used: (lastStory.branch.used || []).slice(), neighboursUsed: (lastStory.branch.neighboursUsed || []).slice(), question: lastStory.branch.question }, verbs: (lastStory.verbs || []).slice(), neighbours: (lastStory.neighbours || []).slice() } : null;
