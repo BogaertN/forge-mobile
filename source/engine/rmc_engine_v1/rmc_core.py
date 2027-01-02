@@ -1238,6 +1238,45 @@ def _with_preselect(result: dict[str, Any], pre: dict[str, Any] | None) -> dict[
     return result
 
 
+def _definition_gap(payload: dict[str, Any], result: dict[str, Any]) -> dict[str, Any] | None:
+    """A held definition whose only defining rows are unsourced shared rows is an Athena gap."""
+    if result.get("product_reply"):
+        return None
+    from rmc_engine_v1.relation_echo import asked, define_rank
+    question = str(payload.get("question") or payload.get("text") or "")
+    ask = asked(question)
+    if ask.get("relation") not in {"definition", "identify"}:
+        return None
+    memory = payload.get("memory") if isinstance(payload.get("memory"), dict) else {}
+    rows: list[dict[str, Any]] = []
+    for key in ("hosted", "phone", "anchors", "receipts"):
+        rows.extend(row for row in (memory.get(key) or []) if isinstance(row, dict))
+    for pool in memory.get("pools") or []:
+        if isinstance(pool, dict):
+            rows.extend(row for row in (pool.get("rows") or []) if isinstance(row, dict))
+    defining = []
+    for row in rows:
+        text = str(row.get("text") or "")
+        if text and int(define_rank(ask, text).get("rank") or 0) >= 1:
+            defining.append(row)
+    if not defining:
+        return None
+    sourced = [row for row in defining if shared_sourced(row)]
+    unsourced = [row for row in defining if not shared_sourced(row)]
+    if not unsourced or sourced:
+        return None
+    subject = " ".join(str(part) for part in (ask.get("subject") or []) if str(part).strip())
+    if not subject:
+        return None
+    return {
+        "rule": "ATHENA-DEFINITION-GAP",
+        "reason": "unsourced_shared",
+        "subject": subject,
+        "rows": [str(row.get("id") or "") for row in unsourced[:6]],
+        "calls_llm": False,
+    }
+
+
 def run(payload: dict[str, Any] | None = None) -> dict[str, Any]:
     """One Ask turn. When the top candidate fails Echo or the gate, the next-ranked
     candidates are tried (at most FALLBACK_MAX, in rank order) before holding.
@@ -1267,6 +1306,9 @@ def run(payload: dict[str, Any] | None = None) -> dict[str, Any]:
     if isinstance(result, dict):
         result["qframe"] = qf
         result["memory_clauses"] = mc
+        gap = _definition_gap(payload, result)
+        if gap:
+            result["definition_gap"] = gap
         result["signals"] = _answer_signals(result)
         if isinstance(result.get("trace"), dict):
             result["trace"]["qframe"] = qf

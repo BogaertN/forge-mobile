@@ -1492,6 +1492,20 @@ def fill_gap(gap: dict[str, Any], http: Http = _http, ledger: dict[str, Any] | N
                 "outcome": (chk or {}).get("outcome"), "solver": planned.get("solver"), "ledger": ledger or {}}
     reason = str(sim.get("reason") or planned.get("reason") or "")
     head = str(sim.get("substance") or sim.get("body") or planned.get("substance") or planned.get("body") or "").strip()
+    from rmc_engine_v1.relation_echo import asked as _asked_relation
+    asked_rel = _asked_relation(question)
+    if asked_rel.get("relation") in {"definition", "identify"} and not reason:
+        subject = " ".join(str(part) for part in (asked_rel.get("subject") or []) if str(part).strip()) or head
+        if subject:
+            from rmc_engine_v1.athena_gather import gather
+            got = gather(subject, http=http, prompt=question, network=True)
+            admitted = [c for c in (got.get("clauses") or []) if isinstance(c, dict) and c.get("admitted") is True and str(c.get("source_url") or "").startswith(("http://", "https://"))]
+            if not admitted:
+                book = record_outcome(ledger, "lookup", "ATHENA-NO-AGREEMENT", [])
+                return {**base, "ok": [], "proposals": [], "held": got.get("clauses") or [], "ledger": book, "rule": "ATHENA-NO-AGREEMENT", "method": "lookup"}
+            facts = [{"text": c.get("text"), "source_url": c.get("source_url"), "publishers": c.get("publishers") or [], "head": subject, "gilligan": c.get("gilligan"), "epsilon_s": c.get("epsilon_s")} for c in admitted]
+            book = record_outcome(ledger, "lookup", "ATHENA-DEFINITION-SOURCED", [])
+            return {**base, "ok": facts, "proposals": [], "held": [], "ledger": book, "rule": "ATHENA-DEFINITION-SOURCED", "method": "lookup"}
     if reason == "unknown_substance" and head:
         got = fetch_chemical(head, http)
     elif reason in ("unknown_body", "property_missing") and head:

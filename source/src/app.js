@@ -556,6 +556,29 @@ async function say(text) { if (lexState.core === 'loading') { queue.push(text); 
     if (blocked) row = { ok: true, held: true, reply: null, product_reply: false, route: 'RETRACTED', trace: { rule: 'RETRACTED', status: blocked.status, hash: blocked.hash, reason: blocked.reason, calls_llm: false }, calls_llm: false };
     else if (!(await engineReady())) row = { ok: false, held: true, reply: null, route: 'engine_unavailable', drift: null, coherence: null, echo: { score: 0, pass: false }, admit: { disposition: 'held' }, stages: [], calls_llm: false };
     else row = await KRMCCore.run(Object.assign({ question: qtext, live: true, dry_run: false, memory: memory }, askCtx.sense ? { sense: askCtx.sense } : {}));
+    /* A held definition whose only candidate was an unsourced pack row is a gap. Athena fetches the open sources and
+     * the engine may speak only from a clause two independent publishers already admitted through the gather gate. */
+    if (row && !row.product_reply && row.definition_gap && window.KSimDevice && KSimDevice.gatherDefinition) {
+      try {
+        const gathered = await KSimDevice.gatherDefinition(row.definition_gap.subject, qtext);
+        const admitted = ((gathered && gathered.clauses) || []).filter(c => c && c.admitted === true && c.fact === true && /^https?:\/\//.test(String(c.source_url || '')) && !/wikipedia\.org|wikimedia\.org|wikidata\.org|wiktionary\.org/i.test(String(c.source_url || '')));
+        if (admitted.length) {
+          const sourced = admitted.slice(0, 4).map((c, i) => ({
+            id: 'athena-def-' + i, text: String(c.text || '').slice(0, 400), tier: 'confirmed_shared',
+            source_url: c.source_url, url: c.source_url, contributor: 'athena',
+            provenance: { publishers: c.publishers || [], source_count: c.source_count || 0, urls: c.source_urls || [], store: 'athena_gather' }
+          }));
+          memory.hosted = (memory.hosted || []).concat(sourced);
+          const again = await KRMCCore.run(Object.assign({ question: qtext, live: true, dry_run: false, memory: memory }, askCtx.sense ? { sense: askCtx.sense } : {}));
+          if (again) {
+            again.definition_gap = row.definition_gap;
+            again.athena_definition = { rule: 'ATHENA-DEFINITION-GAP', admitted: admitted.length, publishers: admitted[0].publishers || [], calls_llm: false };
+            row = again;
+          }
+          if (row && row.product_reply) sourced.forEach(item => keepWorldFact({ text: item.text, provenance: item.provenance, trust: 'trusted' }, 'admitted'));
+        }
+      } catch (e) { /* the hold stands when the fan-out cannot admit two publishers */ }
+    }
     if (row && row.creative && (memory.creative_act === 'narrate' || memory.creative_act === 'compose')) {
       row.creative.imagined = true;
       row.creative.stored = false;

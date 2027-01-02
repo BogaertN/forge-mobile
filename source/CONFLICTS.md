@@ -1,3 +1,11 @@
+## v4.9.304 — A quarantined definition is sourced before it can speak (Nic, 2 Jan 2027)
+
+**Conflict:** A definition whose only pack row had no source URL was quarantined and held, and a short plural copula such as "Ants are insects" failed Echo because the clause did not cover the plural.
+
+**Where:** Clause coverage treats a short plural as the same noun as its head. A held definition whose only defining rows are unsourced shared rows is an Athena gap. The open fan-out admits a clause only when two independent publishers agree and the placement, drift, and Gilligan gate pass. The speaking row carries a source URL that is not a low-trust host. The unsourced pack row stays quarantined.
+
+**Resolution:** C_min 0.87, Echo 0.85 to speak and 0.97 to write, drift 0.35 with a hard stop at 0.80. No model. One publisher does not admit. A non-copula sentence is not a definition.
+
 ## v4.9.303 — Creative speech is measured and a story keeps its event frames (Nic, 2 Jan 2027)
 
 **Conflict:** The creative lane spoke without a measured manifest, and a story treated an etymology participle and a range origin as events.

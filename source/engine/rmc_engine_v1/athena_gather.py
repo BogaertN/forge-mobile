@@ -482,12 +482,21 @@ def admit_documents(topic: str, documents: list[dict[str, Any]]) -> list[dict[st
         drift = str(gated.get("drift") or "")
         admitted = k >= 2 and scale == "ok" and gated.get("ok") is True
         single = k == 1 and scale == "ok" and gated.get("parsed") is True and drift == "clean"
+        urls = []
+        for row in cluster:
+            url = str(row.get("url") or "")
+            if url.startswith(("http://", "https://")) and url not in urls:
+                urls.append(url)
+        from rmc_engine_v1.source_trust import LOW_MARKS
+        speak_url = next((url for url in urls if not any(mark in url.lower() for mark in LOW_MARKS)), "")
         clauses.append({
             "text": text,
             "claim": claim,
             "head": head,
             "source_count": k,
             "publishers": names,
+            "source_url": speak_url,
+            "source_urls": urls,
             "admitted": admitted,
             "single_source": single,
             "fact": admitted,

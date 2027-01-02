@@ -992,6 +992,26 @@
     }));
     return { docs: docs, queried: queried };
   }
+  async function gatherDefinition(topic, question) {
+    topic = String(topic || '').trim().toLowerCase();
+    if (!topic) return { clauses: [], admitted: 0, calls_llm: false };
+    let fetched = { docs: [], queried: [] };
+    try { fetched = await openDocuments(topic); } catch (e) { fetched = { docs: [], queried: [] }; }
+    const sense = chooseSense(topic, question || ('What is a ' + topic + '?'), (fetched.docs || []).map(d => d.text));
+    const glosses = sense && root.KQFrame && KQFrame.glossClauses ? KQFrame.glossClauses(topic, sense.gloss, root.forge) : [];
+    const docs = (fetched.docs || []).slice();
+    glosses.forEach(text => docs.push({ text: text, publisher: 'Open English WordNet', source_id: 'oewn', lineage: 'oewn', counts: true, asked: 'What is a ' + topic + '?', url: 'https://wordnet.princeton.edu/' }));
+    docs.forEach(doc => {
+      if (!doc || !doc.text || !root.KQFrame || !KQFrame.clause) return;
+      try { doc.frame = KQFrame.clause(doc.text, root.forge); } catch (e) { doc.frame = null; }
+    });
+    const got = await pyCall({ op: 'gather', topic: topic, prompt: question || '', budget: 4, timeout: 2, network: false, lexicon: false, documents: docs });
+    if (got && Array.isArray(got.clauses)) {
+      got.queried = (fetched.queried || []).concat(got.queried || []).filter((s, i, a) => a.indexOf(s) === i);
+      return got;
+    }
+    return { topic: topic, clauses: [], admitted: 0, queried: fetched.queried || [], calls_llm: false };
+  }
   async function gatherCreative(frame, question) {
     const heads = topicHeads(frame);
     let topic = heads[0] || '';
@@ -1080,6 +1100,6 @@
   async function exploreDrift(report) {
     return pyCall({ op: 'explore_drift', report: report || {}, budget: 8 });
   }
-  root.KSimDevice = { simulate, prepareCreative, gatherCreative, research, book, exploreDrift, routerBase, assetsBase, testConnection, holdNote, propertyHold, renderSettings, materialWords, GATE, LS_ROUTER, LS_ASSETS };
+  root.KSimDevice = { simulate, prepareCreative, gatherCreative, gatherDefinition, research, book, exploreDrift, routerBase, assetsBase, testConnection, holdNote, propertyHold, renderSettings, materialWords, GATE, LS_ROUTER, LS_ASSETS };
   if (root.document) { if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', renderSettings); else renderSettings(); }
 })(typeof self !== 'undefined' ? self : this);
