@@ -1204,9 +1204,13 @@ def preselect_pools(payload: dict[str, Any]) -> dict[str, Any]:
             else:
                 rc = row_concepts(row, str(row.get("text") or ""))
             met = asked & rc
-            if met:
+            # A definition question can name a subject the concept lexicon does not
+            # cover. The row still defines that subject when the same re-parse Echo
+            # uses ranks it as the asked subject's copula. Concept intersection stays
+            # the path for every other question.
+            defines = int(_define_rank(ask_rel, str(row.get("text") or "")).get("rank") or 0) if reads_definition else 0
+            if met or defines:
                 specific = sum(1 for c in met if c.startswith("A."))
-                defines = int(_define_rank(ask_rel, str(row.get("text") or "")).get("rank") or 0) if reads_definition else 0
                 hits.append(((_trusted(row), specific, defines), str(row.get("id") or ""), row, sorted(met)))
         hits.sort(key=lambda h: (-h[0][0], -h[0][2], -h[0][1], h[1]))
         kept = hits[:cap]
