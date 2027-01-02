@@ -1,4 +1,4 @@
-/* 4.9.299: a creative scene is built from gathered karaka frames, and a continuation takes the next unused frame. */
+/* 4.9.300: a creative scene is built from gathered karaka frames, and a continuation takes the next unused frame. */
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -35,7 +35,7 @@ function register(C, expect) {
     const plan = B.scenePlan('stork', clauses, f, frames);
     const told = B.prose('stork', [], [], 'narrate', plan.sentences, f);
     expect(plan.sentences.length >= 3 && Array.isArray(plan.paragraphs) && plan.paragraphs.length >= 3, JSON.stringify(plan));
-    expect(/\n\n/.test(told) && /stork/i.test(told) && (/fed on the fish/.test(told) || /ate a frog/.test(told) || /preyed on the stork/.test(told)) && !/fed a fish on the fish/.test(told) && !/\b(imagined|template|skeleton|branch)\b/i.test(told), told);
+    expect(/\n\n/.test(told) && /stork/i.test(told) && (/fed on fish/.test(told) || /ate frogs/.test(told) || /preyed on the stork/.test(told)) && !/fed a fish on the fish/.test(told) && !/fed on the insect/.test(told) && !/\b(imagined|template|skeleton|branch)\b/i.test(told), told);
     const next = B.continueStory('stork', clauses, f, []);
     expect(next.sentences.length > plan.sentences.length, JSON.stringify(next.sentences));
     expect(/preyed on the stork/.test(B.prose('stork', [], [], 'narrate', next.sentences, f)), JSON.stringify(next.sentences));

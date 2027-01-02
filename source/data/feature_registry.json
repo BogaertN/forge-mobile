@@ -1,5 +1,5 @@
 {
-  "version": "4.9.299",
+  "version": "4.9.300",
   "features": [
     {
       "id": "A-01",
@@ -4423,13 +4423,23 @@
         "verify/r4249_suite.js",
         "CONFLICTS.md v4.9.249"
       ]
+    },
+    {
+      "id": "R4307-STORY-ARC",
+      "name": "Creative scenes prefer a habitat class and keep source noun phrases",
+      "claim": "Partial",
+      "note": "4.9.300: a story setting prefers a habitat class over a one-off place name. A named place stays on a range frame. Diet keeps the source number and determiner. A purpose clause is realized with the verb that licenses its complement. The scene is ordered as setting, chain, turn, and ending. Single-source frames stay imagery.",
+      "proof": [
+        "verify/r4307_suite.js",
+        "CONFLICTS.md v4.9.300"
+      ]
     }
   ],
-  "count": 402,
+  "count": 403,
   "claims": {
     "Implemented": 112,
     "Not feasible on phone": 28,
-    "Partial": 206,
+    "Partial": 207,
     "Missing": 9,
     "Out of scope / parked": 47
   }

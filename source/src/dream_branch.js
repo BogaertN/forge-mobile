@@ -836,52 +836,205 @@
   let lastStory = null;
   function headOf(np) {
     if (!np) return '';
-    if (np.head) return Array.isArray(np.head) ? String(np.head[0] || '') : String(np.head);
+    if (np.head) return Array.isArray(np.head) ? String(np.head[np.head.length - 1] || np.head[0] || '') : String(np.head);
     if (np.conj && np.conj[0]) return headOf(np.conj[0]);
     return String(np.text || '').toLowerCase().split(/[^a-z]+/).filter(Boolean)[0] || '';
   }
-  function frameFromClause(topic, text, clause, row) {
+  function npKeep(np) {
+    if (!np) return null;
+    if (np.conj && np.conj.length) {
+      return { conj: np.conj.map(npKeep).filter(Boolean), op: np.op || 'and', plural: true, text: np.text || '' };
+    }
+    const head = Array.isArray(np.head) ? np.head.map(String) : String(np.head || '').split(/\s+/).filter(Boolean);
+    const text = String(np.text || '').replace(/^(the|a|an)\s+/i, '').trim();
+    const surface = Array.isArray(np.surface) ? np.surface.slice() : (text ? text.split(/\s+/).filter(Boolean) : head.slice());
+    return {
+      det: np.det || null,
+      plural: !!np.plural,
+      adjs: (np.adjs || []).slice(),
+      head: head,
+      surface: surface,
+      propn: np.propn || null,
+      text: np.text || '',
+      quant: np.quant || null
+    };
+  }
+  function grammarNp(np) {
+    if (!np) return null;
+    if (np.conj && np.conj.length) return { conj: np.conj.map(grammarNp).filter(Boolean), op: np.op || 'and', plural: true };
+    if (np.propn) return { propn: np.propn };
+    const head = (np.head && np.head.length) ? np.head.slice() : String(np.text || '').toLowerCase().split(/\s+/).filter(Boolean);
+    if (!head.length) return null;
+    const out = { head: head };
+    if (np.adjs && np.adjs.length) out.adjs = np.adjs.slice();
+    if (np.plural) {
+      out.plural = true;
+      out.surface = (np.surface && np.surface.length) ? np.surface.slice() : head.slice();
+    } else if (np.surface && np.surface.length) out.surface = np.surface.slice();
+    if (np.det) out.det = np.det;
+    return out;
+  }
+  function lexOf(forge) {
+    return (forge && forge.lexicon) || (!isNode && root.forge && root.forge.lexicon) || null;
+  }
+  function knownNoun(lex, noun) {
+    const name = String(noun || '').toLowerCase();
+    return !!(name && lex && lex.hasPos && lex.hasPos(name, 'n'));
+  }
+  function nounClass(lex, noun) {
+    return lex && lex.lexnameOf ? String(lex.lexnameOf(String(noun || '').toLowerCase()) || '') : '';
+  }
+  function namedPlace(np, lex) {
+    if (!np) return false;
+    if (np.propn) return true;
+    const noun = headOf(np);
+    if (!noun) return false;
+    if (/^[A-Z]/.test(String(np.propn || np.head || np.text || ''))) return true;
+    return !knownNoun(lex, noun);
+  }
+  function habitatClass(np, lex) {
+    if (!np || namedPlace(np, lex)) return false;
+    if (np.conj && np.conj.length) return np.conj.some(part => habitatClass(part, lex));
+    const noun = headOf(np).toLowerCase();
+    const klass = nounClass(lex, noun);
+    if (!noun || klass === 'noun.animal' || klass === 'noun.person' || klass === 'noun.food' || klass === 'noun.artifact') return false;
+    return klass === 'noun.location' || klass === 'noun.object' || klass === 'noun.plant' || klass === 'noun.substance' || knownNoun(lex, noun);
+  }
+  function threatNoun(np, lex) {
+    const noun = headOf(np).toLowerCase();
+    const klass = nounClass(lex, noun);
+    return noun === 'predator' || klass === 'noun.animal' || klass === 'noun.person';
+  }
+  function verbSenses(lex, lemma) {
+    return ((lex && lex.senses && lex.senses(lemma)) || []).filter(s => s && s.pos === 'v');
+  }
+  function verbFrames(lex, lemma) {
+    const FR = lex && lex.wn && lex.wn.core && lex.wn.core.meta && lex.wn.core.meta.verb_frames;
+    if (!FR) return [];
+    const seen = {};
+    const out = [];
+    verbSenses(lex, lemma).forEach(sense => {
+      (sense.frames || []).forEach(id => {
+        const text = FR[id];
+        if (text && !seen[text]) { seen[text] = 1; out.push(text); }
+      });
+    });
+    return out;
+  }
+  function glossWords(lex, lemma) {
+    const words = {};
+    verbSenses(lex, lemma).forEach(sense => {
+      String(sense.gloss || '').toLowerCase().split(/[^a-z]+/).filter(Boolean).forEach(word => { words[word] = 1; });
+    });
+    return words;
+  }
+  function fleeVerb(lex, lemma) {
+    const name = String(lemma || '').toLowerCase();
+    if (name === 'flee' || name === 'hide' || name === 'escape') return true;
+    const words = glossWords(lex, name);
+    return !!(words.flee || words.hide || words.hiding || words.escape || words.away);
+  }
+  function purposeVerb(adj, lex) {
+    if (!adj || adj.prep !== 'to' || !adj.np) return '';
+    const lemma = headOf(adj.np).toLowerCase();
+    if (!lemma) return '';
+    if (adj.np.infinitive) return lemma;
+    return lex && lex.hasPos && lex.hasPos(lemma, 'v') && !(lex.hasPos(lemma, 'n') && !adj.np.infinitive) ? lemma : (lex && lex.hasPos && lex.hasPos(lemma, 'v') ? lemma : '');
+  }
+  function splitPurpose(adjuncts, lex) {
+    const own = [];
+    let purpose = null;
+    (adjuncts || []).forEach(adj => {
+      if (!adj) return;
+      const verb = purposeVerb(adj, lex);
+      if (verb) { purpose = { action: verb, adjuncts: [] }; return; }
+      if (purpose) purpose.adjuncts.push(adj);
+      else own.push(adj);
+    });
+    return { own: own, purpose: purpose };
+  }
+  function complementOk(lex, verb, prep, np) {
+    if (!prep || !np) return true;
+    if (prep === 'from' && threatNoun(np, lex) && !fleeVerb(lex, verb)) return false;
+    const frames = verbFrames(lex, verb);
+    if (!frames.length) return true;
+    if (prep === 'from' || prep === 'to' || prep === 'in' || prep === 'on' || prep === 'into' || prep === 'through') {
+      return frames.some(frame => frame.indexOf('PP') >= 0 || frame.indexOf('something') >= 0 || frame.indexOf('somebody') >= 0) || fleeVerb(lex, verb);
+    }
+    return true;
+  }
+  function frameFromClause(topic, text, clause, row, forge) {
+    const lex = lexOf(forge);
     const verb = String((clause && ((clause.verb && clause.verb.lemma) || clause.kriya)) || '').toLowerCase();
     if (!verb) return null;
-    const agent = headOf(clause.kartr || clause.subj) || String(topic || '');
-    const patient = headOf(clause.karma || (clause.roles && clause.roles.karma));
-    const adjuncts = (clause.adj || clause.adjuncts || []).filter(Boolean);
+    let agent = headOf(clause.kartr || clause.subj) || String(topic || '');
+    if (agent === 'they' || agent === 'it' || agent === 'these' || agent === 'those') agent = String(topic || agent);
+    const patientNp = npKeep(clause.karma || (clause.roles && clause.roles.karma));
+    const patient = headOf(patientNp);
+    const split = splitPurpose((clause.adj || clause.adjuncts || []).filter(Boolean), lex);
+    const adjuncts = split.own;
     let location = '';
+    let locationNp = null;
     let time = '';
     let prep = '';
     adjuncts.forEach(adj => {
       const role = String(adj.role || '');
       const noun = headOf(adj.np);
-      if (!noun || /^(non-stop|about|nonstop)$/.test(noun)) return;
-      if (role === 'kala' || adj.prep === 'during' || /^(spring|summer|autumn|winter|night|day|morning|evening)$/.test(noun)) time = noun;
-      else if (adj.prep === 'to' || adj.prep === 'from') { location = noun; prep = adj.prep; }
-      else if (!location) { location = noun; prep = adj.prep || 'in'; }
+      if (!noun || noun === 'non-stop' || noun === 'about' || noun === 'nonstop') return;
+      if (role === 'kala' || adj.prep === 'during' || noun === 'spring' || noun === 'summer' || noun === 'autumn' || noun === 'winter' || noun === 'night' || noun === 'day' || noun === 'morning' || noun === 'evening') time = noun;
+      else if (adj.prep === 'to' || adj.prep === 'from') { location = noun; locationNp = npKeep(adj.np); prep = adj.prep; }
+      else if (!location) { location = noun; locationNp = npKeep(adj.np); prep = adj.prep || 'in'; }
     });
-    if (!patient) {
-      const on = adjuncts.find(adj => adj && (adj.prep === 'on' || adj.prep === 'of') && headOf(adj.np));
-      if (on && /^(feed|eat|prey|hunt)$/.test(verb)) location = location || '';
-    }
-    const food = (!patient && adjuncts.find(adj => adj && adj.prep === 'on' && headOf(adj.np))) ? headOf(adjuncts.find(adj => adj.prep === 'on').np) : patient;
-    if (!location && /^(live|dwell|inhabit|frequent)$/.test(verb) && (food || patient)) {
+    const on = adjuncts.find(adj => adj && (adj.prep === 'on' || adj.prep === 'of') && headOf(adj.np));
+    const foodNp = (!patientNp && on && (verb === 'feed' || verb === 'eat' || verb === 'prey' || verb === 'hunt')) ? npKeep(on.np) : patientNp;
+    const food = headOf(foodNp) || patient;
+    if (!location && (verb === 'live' || verb === 'dwell' || verb === 'inhabit' || verb === 'frequent') && (food || patient)) {
       location = food || patient;
+      locationNp = foodNp || patientNp;
       prep = 'in';
     }
     let kind = 'event';
-    if (/^(live|dwell|inhabit|occur|frequent)$/.test(verb) && (location || food || patient)) kind = 'habitat';
-    else if (/^(eat|feed)$/.test(verb) && food) kind = 'diet';
+    if ((verb === 'live' || verb === 'dwell' || verb === 'inhabit' || verb === 'occur' || verb === 'frequent') && (location || food || patient)) kind = 'habitat';
+    else if ((verb === 'eat' || verb === 'feed') && food) kind = 'diet';
     else if (verb === 'prey' || verb === 'hunt') kind = agent && agent !== topic && agent !== topic + 's' ? 'conflict' : 'diet';
-    else if (/^(migrate|move)$/.test(verb)) kind = 'migration';
-    if (kind === 'migration' && !location && food) location = food;
-    else if (/^(nest|breed)$/.test(verb)) kind = 'breeding';
+    else if (verb === 'migrate' || verb === 'move') kind = 'migration';
+    if (kind === 'migration' && !location && food) { location = food; locationNp = foodNp || patientNp; }
+    else if (verb === 'nest' || verb === 'breed') kind = 'breeding';
+    if (kind === 'habitat' && namedPlace(locationNp || { head: location, propn: location }, lex)) kind = 'range';
+    if (location && prep && !complementOk(lex, verb, prep, locationNp || { head: location })) return split.purpose ? { purpose: split.purpose, dropped: true, text: String(text || '') } : null;
     return {
       text: String(text || ''),
       agent: agent,
       action: verb,
       patient: food || patient || '',
+      patient_np: foodNp || patientNp,
       location: location,
+      location_np: locationNp,
       prep: prep || 'in',
       time: time,
       kind: kind,
+      purpose: split.purpose,
+      fact: !!(row && row.fact === true && row.admitted === true),
+      single_source: !(row && row.admitted === true),
+      imagery: !(row && row.admitted === true)
+    };
+  }
+  function purposeFrame(topic, text, purpose, row) {
+    if (!purpose || !purpose.action) return null;
+    const from = (purpose.adjuncts || []).find(adj => adj && adj.prep === 'from' && adj.np);
+    const place = (purpose.adjuncts || []).find(adj => adj && adj.np && adj.prep && adj.prep !== 'from');
+    const locationNp = npKeep((from && from.np) || (place && place.np));
+    return {
+      text: String(text || '') + ' #' + purpose.action,
+      agent: String(topic || ''),
+      action: purpose.action,
+      patient: '',
+      patient_np: null,
+      location: headOf(locationNp),
+      location_np: locationNp,
+      prep: from ? 'from' : ((place && place.prep) || 'in'),
+      time: '',
+      kind: 'event',
       fact: !!(row && row.fact === true && row.admitted === true),
       single_source: !(row && row.admitted === true),
       imagery: !(row && row.admitted === true)
@@ -945,24 +1098,24 @@
         const bits = clause && clause.sentences ? clause.sentences : [clause];
         bits.forEach(bit => {
           if (!bit || bit.parsed === false) return;
-          const frame = frameFromClause(String(topic || '').toLowerCase(), variant, bit, row);
-          if (!frame || /^(be|have|tend|distinguish|can|consist|range|vary|know)$/.test(frame.action)) return;
-          if (frame.kind === 'event' && !frame.location && !frame.patient && !frame.time) return;
-          if (frames.every(old => old.text !== frame.text && !(old.action === frame.action && old.location === frame.location && old.patient === frame.patient))) frames.push(frame);
+          const frame = frameFromClause(String(topic || '').toLowerCase(), variant, bit, row, forge);
+          const extra = frame && frame.purpose ? purposeFrame(String(topic || '').toLowerCase(), variant, frame.purpose, row) : null;
+          const kept = frame && !frame.dropped ? frame : null;
+          [kept, extra].forEach(item => {
+            if (!item || item.action === 'be' || item.action === 'have' || item.action === 'tend' || item.action === 'distinguish' || item.action === 'can' || item.action === 'consist' || item.action === 'range' || item.action === 'vary' || item.action === 'know') return;
+            if (item.kind === 'event' && !item.location && !item.patient && !item.time) return;
+            if (frames.every(old => old.text !== item.text && !(old.action === item.action && old.location === item.location && old.patient === item.patient))) frames.push(item);
+          });
         });
       });
     });
     return frames;
   }
-  function realizeFrame(topic, frame) {
+  function realizeFrame(topic, frame, link) {
     const head = wordsOf(topic);
     if (!head.length || !frame || !frame.action) return '';
     const past = { tense: 'past', pol: 'pos', mod: 'asserted' };
-    const place = noun => {
-      if (!noun) return null;
-      if (/^[A-Z]/.test(noun) || noun === 'Africa') return { propn: noun };
-      return { det: 'the', head: [noun] };
-    };
+    const place = (np, noun) => grammarNp(np) || (noun ? (/^[A-Z]/.test(noun) ? { propn: noun } : { det: 'the', head: [noun] }) : null);
     if (frame.kind === 'conflict' && frame.agent && frame.agent !== topic) {
       return say({
         subj: { det: 'a', head: [frame.agent] },
@@ -971,46 +1124,74 @@
       });
     }
     const clause = { subj: { det: 'the', head: head }, verb: Object.assign({ lemma: frame.action }, past) };
-    if (frame.kind === 'diet' && frame.patient) {
-      if (frame.action === 'feed') clause.adj = [{ prep: 'on', np: { det: 'the', head: [frame.patient] } }];
-      else clause.roles = { karma: { det: 'a', head: [frame.patient] } };
-    } else if (frame.kind === 'habitat' && (frame.location || frame.patient)) {
-      if (frame.action === 'frequent') clause.roles = { karma: { det: 'the', head: [frame.location || frame.patient] } };
-      else clause.adj = [{ prep: frame.prep || 'in', np: place(frame.location || frame.patient) }];
+    const food = place(frame.patient_np, frame.patient);
+    const where = place(frame.location_np, frame.location);
+    if (frame.kind === 'diet' && food) {
+      if (frame.action === 'feed') clause.adj = [{ prep: 'on', np: food }];
+      else clause.roles = { karma: food };
+    } else if ((frame.kind === 'habitat' || frame.kind === 'range') && where) {
+      if (frame.action === 'frequent') clause.roles = { karma: where };
+      else clause.adj = [{ prep: frame.prep || 'in', np: where }];
       if (frame.time) clause.adj = (clause.adj || []).concat([{ prep: 'during', np: { head: [frame.time] } }]);
     } else {
-      if (frame.patient && frame.patient !== frame.location && !/^(south|north|east|west)$/.test(frame.patient)) clause.roles = { karma: { det: 'a', head: [frame.patient] } };
+      if (food && frame.patient && frame.patient !== frame.location && frame.patient !== 'south' && frame.patient !== 'north' && frame.patient !== 'east' && frame.patient !== 'west') clause.roles = { karma: food };
       const adj = [];
-      if (frame.location) adj.push({ prep: /^(south|north|east|west)$/.test(frame.location) ? 'to' : (frame.prep || 'in'), np: /^(south|north|east|west)$/.test(frame.location) ? { det: 'the', head: [frame.location] } : place(frame.location) });
-      if (frame.time) adj.push({ prep: 'during', np: { head: [frame.time] } });
+      if (where) adj.push({ prep: (frame.location === 'south' || frame.location === 'north' || frame.location === 'east' || frame.location === 'west') ? 'to' : (frame.prep || 'in'), np: (frame.location === 'south' || frame.location === 'north' || frame.location === 'east' || frame.location === 'west') ? { det: 'the', head: [frame.location] } : where });
+      if (frame.time) adj.push({ prep: frame.time === 'winter' || frame.time === 'spring' || frame.time === 'summer' || frame.time === 'autumn' ? 'in' : 'during', np: { head: [frame.time] } });
       if (adj.length) clause.adj = adj;
     }
     if (frame.time && frame.kind === 'diet') clause.adj = (clause.adj || []).concat([{ prep: 'during', np: { head: [frame.time] } }]);
+    if (link && link.clause && link.conj) clause.sub = { conj: link.conj, clause: link.clause };
     return say(clause);
+  }
+  function pickOne(rows, pred) {
+    return (rows || []).find(pred) || null;
   }
   function scenePlan(topic, clauses, forge, frames) {
     const rows = (frames && frames.length) ? frames : framesOf(topic, clauses, forge);
     if (!rows.length) return eventPlan(topic, clauses, forge);
     const lex = forge && forge.lexicon;
-    const habitat = rows.filter(frame => frame.kind === 'habitat' || (frame.location && /^(live|dwell|inhabit)$/.test(frame.action)));
+    const habitat = rows.filter(frame => frame.kind === 'habitat' && habitatClass(frame.location_np || { head: frame.location }, lex));
+    const range = rows.filter(frame => frame.kind === 'range');
     const diet = rows.filter(frame => frame.kind === 'diet');
-    const breeding = rows.filter(frame => frame.kind === 'breeding' || frame.kind === 'migration');
+    const breeding = rows.filter(frame => frame.kind === 'breeding');
+    const migration = rows.filter(frame => frame.kind === 'migration');
     const conflict = rows.filter(frame => frame.kind === 'conflict');
-    const events = rows.filter(frame => frame.kind === 'event' && frame.action !== 'consist' && (verbMotion(lex, frame.action) || frame.patient || frame.location));
+    const flee = rows.filter(frame => fleeVerb(lex, frame.action));
+    const events = rows.filter(frame => frame.kind === 'event' && frame.action !== 'consist' && !fleeVerb(lex, frame.action) && (verbMotion(lex, frame.action) || frame.patient || frame.location));
+    const setting = pickOne(habitat, frame => frame.location) || null;
+    const nest = breeding[0] || null;
+    const meal = diet[0] || null;
+    const turn = conflict[0] || null;
+    const hide = flee[0] || null;
+    const ending = migration[0] || events.filter(frame => headOf(frame.location_np || { head: frame.location }) !== 'area')[0] || null;
     const orders = [
-      habitat.slice(0, 1).concat(breeding.slice(0, 1), diet.slice(0, 1), conflict.slice(0, 1), events, habitat.slice(1), breeding.slice(1), diet.slice(1), conflict.slice(1)),
-      habitat.concat(diet, events, breeding, conflict),
-      habitat.concat(events, diet, conflict, breeding)
+      [setting, nest, meal, hide ? null : turn, hide, ending].filter(Boolean),
+      [setting, meal, nest, hide, hide ? null : turn, ending].filter(Boolean),
+      habitat.concat(breeding, diet, flee, conflict, migration, events)
     ];
     const branches = [];
     orders.forEach((order, oi) => {
       const used = [];
       const sentences = [];
       order.forEach(frame => {
-        if (!frame || used.indexOf(frame.text) >= 0 || sentences.length >= 3) return;
-        const line = realizeFrame(topic, frame);
+        if (!frame || used.indexOf(frame.text) >= 0) return;
+        if (sentences.length >= 5) return;
+        let link = null;
+        if (hide && turn && frame === hide && sentences.length) {
+          const cause = {
+            subj: { det: 'a', head: [turn.agent || 'predator'] },
+            verb: { lemma: turn.action, tense: 'past', pol: 'pos', mod: 'asserted' },
+            adj: [{ prep: 'on', np: { det: 'the', head: wordsOf(topic) } }]
+          };
+          link = { conj: 'because', clause: cause };
+        } else if (ending && frame === ending && frame.time && sentences.length) {
+          link = null;
+        }
+        const line = realizeFrame(topic, frame, link);
         if (!line) return;
         used.push(frame.text);
+        if (link && turn) used.push(turn.text);
         sentences.push(line);
       });
       const kept = consistentLines(sentences, lex);
@@ -1021,15 +1202,17 @@
         const cur = order[i];
         if (prev && cur && (prev.location && prev.location === cur.location || prev.patient && prev.patient === cur.patient || prev.kind !== cur.kind)) chain += 1;
       }
-      const score = kept.length + chain * 3 + (habitat.length ? 2 : 0) + (diet.length ? 2 : 0) + (conflict.length ? 2 : 0);
+      const arc = (setting ? 3 : 0) + (turn || hide ? 3 : 0) + (ending ? 2 : 0) + (kept.some(text => text.toLowerCase().indexOf('because') >= 0 || text.toLowerCase().indexOf('when ') >= 0) ? 3 : 0);
+      const score = kept.length + chain * 3 + arc + (habitat.length ? 2 : 0) + (diet.length ? 2 : 0) + (conflict.length ? 2 : 0);
       branches.push({ id: 's' + oi, sentences: kept, score: score, used: used, frames: order, question: '' });
     });
     branches.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
-    const best = branches[0];
+    const arc = branches.find(branch => branch.id === 's0' && branch.sentences.length >= 3);
+    const best = arc || branches[0];
     if (!best) return eventPlan(topic, clauses, forge);
     const fluid = rows.map(frame => frame.location).find(name => liquidNoun(lex, name));
     const question = fluid ? 'What happens if I put the ' + wordsOf(topic).join(' ') + ' in the ' + fluid + '?' : '';
-    lastStory = { topic: topic, clauses: clauses, forge: forge, frames: rows, branch: { sentences: best.sentences, used: best.used.concat(rows.map(frame => frame.action)), neighboursUsed: [], question: question }, verbs: rows.map(frame => frame.action), neighbours: sisters(lex, topic, 4) };
+    lastStory = { topic: topic, clauses: clauses, forge: forge, frames: rows, branch: { sentences: best.sentences, used: best.used.concat(best.frames.map(frame => frame && frame.action).filter(Boolean)), neighboursUsed: [], question: question }, verbs: rows.map(frame => frame.action), neighbours: sisters(lex, topic, 4) };
     return { sentences: best.sentences, question: question, verb: (best.frames[0] && best.frames[0].action) || '', medium: null, branch: best.id, score: best.score, paragraphs: paragraphOf(best.sentences), frames: rows };
   }
   function paragraphOf(sentences) {
@@ -1053,14 +1236,17 @@
     });
     const unusedFrames = ((prior.frames || lastStory && lastStory.frames) || []).filter(frame => frame && (prior.branch.used || []).indexOf(frame.text) < 0);
     if (!next.length && unusedFrames.length) {
-      const line = realizeFrame(topic || prior.topic, unusedFrames[0]);
+      const habitat = ((prior.frames || [])).find(frame => frame && frame.kind === 'habitat' && habitatClass(frame.location_np || { head: frame.location }, lex));
+      let frame = unusedFrames[0];
+      if (frame && headOf(frame.location_np || { head: frame.location }) === 'area' && habitat) frame = Object.assign({}, frame, { location: habitat.location, location_np: habitat.location_np, prep: habitat.prep || 'in' });
+      const line = realizeFrame(topic || prior.topic, frame);
       if (line) next.push(line);
     }
     const unused = (prior.verbs || []).filter(verb => (prior.branch.used || []).indexOf(verb) < 0);
     if (!next.length && unused.length) {
-      const head = wordsOf(topic || prior.topic);
       const verb = unused[0];
-      const line = say({ subj: { det: 'the', head: head }, verb: { lemma: verb, tense: 'past', pol: 'pos', mod: 'asserted' } });
+      const frame = ((prior.frames || [])).find(item => item && item.action === verb);
+      const line = frame ? realizeFrame(topic || prior.topic, frame) : '';
       if (line) next.push(line);
     }
     if (!next.length) {
