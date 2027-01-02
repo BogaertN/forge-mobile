@@ -1,0 +1,413 @@
+name: Supabase backup
+# Public shared-knowledge backup. Reads with the same publishable key the Pages app ships.
+# Never uses service_role. Commits to the orphan branch supabase-backup only when bytes change.
+# Schedule also keeps the free-plan project from pausing for inactivity.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+  repository_dispatch:
+    types: [supabase-backup]
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/supabase-backup.yml'
+      - 'supabase/migrations/**'
+      - 'supabase/README.md'
+permissions:
+  contents: write
+concurrency:
+  group: supabase-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: github.repository == 'BogaertN/forge-mobile'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (v4.4.0)
+        with:
+          ref: main
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (v4.4.0)
+        with:
+          node-version: '20'
+      - name: Export RLS-readable shared knowledge
+        env:
+          BACKUP_SRC: ${{ github.workspace }}
+          BACKUP_OUT: ${{ runner.temp }}/supabase-backup
+        run: |
+          node <<'NODE'
+          'use strict';
+          /* Public-knowledge backup exporter. Reads only the same publishable/anon REST
+           * surface the Forge app already uses. Never sends a service_role or secret key. */
+          const fs = require('fs');
+          const path = require('path');
+          const crypto = require('crypto');
+
+          const OUT = process.env.BACKUP_OUT || path.join(process.cwd(), '_supabase_backup');
+          const SRC = process.env.BACKUP_SRC || process.cwd();
+
+          function readPublicConfig() {
+            const candidates = [
+              path.join(SRC, 'preview/src/sb_sync.js'),
+              path.join(SRC, 'source/src/sb_sync.js')
+            ];
+            for (const file of candidates) {
+              if (!fs.existsSync(file)) continue;
+              const text = fs.readFileSync(file, 'utf8');
+              const url = (text.match(/url:\s*'([^']+)'/) || [])[1];
+              const key = (text.match(/key:\s*'([^']+)'/) || [])[1];
+              if (url && key) return { url, key, file };
+            }
+            throw new Error('Could not read the public Supabase URL and publishable key from sb_sync.js');
+          }
+
+          function assertPublicKey(key) {
+            if (!key) throw new Error('missing publishable key');
+            if (/service_role|sb_secret_/i.test(key)) throw new Error('refusing a privileged Supabase key');
+            if (key.startsWith('sb_publishable_')) return;
+            const parts = key.split('.');
+            if (parts.length === 3) {
+              const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+              if (payload.role && payload.role !== 'anon') throw new Error('refusing JWT role ' + payload.role);
+              return;
+            }
+            throw new Error('unrecognised public key format');
+          }
+
+          function canon(value) {
+            if (Array.isArray(value)) return value.map(canon);
+            if (value && typeof value === 'object') {
+              const out = {};
+              for (const k of Object.keys(value).sort()) {
+                if (value[k] !== undefined) out[k] = canon(value[k]);
+              }
+              return out;
+            }
+            return value;
+          }
+
+          function stableStringify(value) {
+            return JSON.stringify(canon(value));
+          }
+
+          function sha256(text) {
+            return crypto.createHash('sha256').update(text).digest('hex');
+          }
+
+          const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+          const FORBIDDEN_KEYS = new Set([
+            'contributor_id', 'user_id', 'owner_id', 'email', 'refresh_token',
+            'access_token', 'session', 'ciphertext', 'signer_id', 'signature',
+            'consent', 'proof', 'service_role'
+          ]);
+
+          function scanPrivate(value, trail) {
+            if (typeof value === 'string') {
+              if (EMAIL.test(value)) throw new Error('refusing export: email-like string at ' + trail);
+              return;
+            }
+            if (Array.isArray(value)) {
+              value.forEach((item, i) => scanPrivate(item, trail + '[' + i + ']'));
+              return;
+            }
+            if (value && typeof value === 'object') {
+              for (const k of Object.keys(value)) {
+                if (FORBIDDEN_KEYS.has(k)) throw new Error('refusing export: private field ' + k + ' at ' + trail);
+                scanPrivate(value[k], trail + '.' + k);
+              }
+            }
+          }
+
+          async function request(cfg, pathname, init) {
+            const headers = Object.assign({
+              apikey: cfg.key,
+              Authorization: 'Bearer ' + cfg.key,
+              Accept: 'application/json'
+            }, (init && init.headers) || {});
+            const res = await fetch(cfg.url + pathname, Object.assign({ method: 'GET' }, init, { headers }));
+            const text = await res.text();
+            let body = null;
+            try { body = text ? JSON.parse(text) : null; } catch (e) { body = text; }
+            return { ok: res.ok, status: res.status, headers: res.headers, body };
+          }
+
+          async function fetchAnchors(cfg) {
+            const rows = [];
+            const page = 1000;
+            for (let from = 0; from < 50000; from += page) {
+              const to = from + page - 1;
+              const r = await request(cfg, '/rest/v1/kb_anchors?select=*&order=id.asc', {
+                headers: { Prefer: 'count=exact', Range: from + '-' + to }
+              });
+              if (!(r.status === 200 || r.status === 206) || !Array.isArray(r.body)) {
+                throw new Error('kb_anchors read failed: HTTP ' + r.status + ' ' + JSON.stringify(r.body));
+              }
+              for (const row of r.body) rows.push(row);
+              if (r.body.length < page) break;
+            }
+            rows.sort((a, b) => String(a.id).localeCompare(String(b.id), 'en'));
+            return rows;
+          }
+
+          async function fetchAdmitted(cfg) {
+            const rows = [];
+            for (let off = 0; off < 20000; off += 1000) {
+              const r = await request(cfg, '/rest/v1/rpc/kb_contributions_admitted', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ p_limit: 1000, p_offset: off })
+              });
+              if (!r.ok || !Array.isArray(r.body)) {
+                throw new Error('kb_contributions_admitted failed: HTTP ' + r.status + ' ' + JSON.stringify(r.body));
+              }
+              for (const row of r.body) rows.push(row);
+              if (r.body.length < 1000) break;
+            }
+            rows.sort((a, b) => String(a.id).localeCompare(String(b.id), 'en'));
+            return rows;
+          }
+
+          async function fetchDigest(cfg, name) {
+            const r = await request(cfg, '/rest/v1/rpc/' + name, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: '{}'
+            });
+            if (!r.ok || !r.body || typeof r.body.digest !== 'string') {
+              throw new Error(name + ' failed: HTTP ' + r.status + ' ' + JSON.stringify(r.body));
+            }
+            return { count: Number(r.body.count), digest: r.body.digest };
+          }
+
+          function ndjson(rows) {
+            return rows.map(row => stableStringify(row)).join('\n') + (rows.length ? '\n' : '');
+          }
+
+          function sourcesFrom(anchors) {
+            const map = new Map();
+            for (const row of anchors) {
+              const key = [row.contributor || '', row.source_url || '', row.license || ''].join('\t');
+              if (!map.has(key)) {
+                map.set(key, {
+                  contributor: row.contributor || null,
+                  source_url: row.source_url || null,
+                  license: row.license || null,
+                  attribution: row.attribution || null,
+                  independent_hosts: row.independent_hosts || null,
+                  anchor_count: 0
+                });
+              }
+              map.get(key).anchor_count += 1;
+            }
+            return [...map.values()].sort((a, b) => {
+              const c = String(a.contributor).localeCompare(String(b.contributor), 'en');
+              if (c) return c;
+              return String(a.source_url).localeCompare(String(b.source_url), 'en');
+            });
+          }
+
+          function supersedeHistory(anchors) {
+            const rows = [];
+            for (const row of anchors) {
+              const s = row.provenance && row.provenance.supersedes;
+              if (!s) continue;
+              rows.push({
+                anchor_id: row.id,
+                supersedes: s,
+                contributor: row.contributor || null,
+                content_sha256: row.content_sha256 || null
+              });
+            }
+            rows.sort((a, b) => String(a.anchor_id).localeCompare(String(b.anchor_id), 'en'));
+            return rows;
+          }
+
+          function writeFile(rel, text) {
+            const dest = path.join(OUT, rel);
+            fs.mkdirSync(path.dirname(dest), { recursive: true });
+            fs.writeFileSync(dest, text);
+            return { path: rel, bytes: Buffer.byteLength(text), sha256: sha256(text) };
+          }
+
+          function copySchema() {
+            const migSrc = path.join(SRC, 'supabase/migrations');
+            const files = fs.readdirSync(migSrc).filter(f => f.endsWith('.sql')).sort();
+            const copied = [];
+            for (const f of files) {
+              const text = fs.readFileSync(path.join(migSrc, f), 'utf8');
+              copied.push(writeFile(path.join('schema/migrations', f), text.endsWith('\n') ? text : text + '\n'));
+            }
+            const readme = path.join(SRC, 'supabase/README.md');
+            if (fs.existsSync(readme)) {
+              const text = fs.readFileSync(readme, 'utf8');
+              copied.push(writeFile('schema/SUPABASE_README.md', text.endsWith('\n') ? text : text + '\n'));
+            }
+            return copied;
+          }
+
+          function readmeText(manifest) {
+            return [
+              '# Forge shared-knowledge backup',
+              '',
+              'This orphan branch is an always-updated public backup of the shared knowledge',
+              'the Forge app already exposes from Supabase project `hqcvywujrygbnaowgwln`.',
+              'It is separate from `main` so GitHub Pages, CI, and gzip budgets stay untouched.',
+              '',
+              'The GitHub Actions workflow `.github/workflows/supabase-backup.yml` on `main`',
+              'reads with the same public publishable key the Pages app ships. It never uses',
+              '`service_role` or a secret key. It commits here only when the exported bytes change.',
+              '',
+              '## What is backed up',
+              '',
+              '- `data/kb_anchors.ndjson` — every row of the public `kb_anchors` view (trusted shared facts, sources, licences, provenance, band, meaning).',
+              '- `data/kb_contributions_admitted.ndjson` — admitted shared facts from `kb_contributions_admitted` (no identities, signatures, or proofs).',
+              '- `data/sources.json` — distinct publishers / source URLs / licences derived from the anchors.',
+              '- `data/anchor_supersede_history.ndjson` — public `provenance.supersedes` records still present on live anchors.',
+              '- `data/*_digest.json` — the same count+digest RPCs the phone uses.',
+              '- `schema/migrations/` — the repo SQL migrations, so a restore can recreate tables, RLS, and public read views.',
+              '- `MANIFEST.json` — row counts and SHA-256 of every file. No export timestamp, so an unchanged database produces no new commit.',
+              '',
+              '## What is not backed up',
+              '',
+              'This public repository never stores user, auth, or private data: no emails, user ids,',
+              'sessions, vaults, profiles, `account_links`, `device_keys`, invites, roles, or `private.blobs`.',
+              '',
+              'These shared tables exist in Postgres but are not exposed on the public REST API',
+              '(`kb` is not an exposed schema), and they currently hold 0 rows: `kb.facts`, `kb.rules`,',
+              '`kb.lexicon_concepts`, `kb.relations`, `kb.hypotheses`, `kb.corroborations`, `kb.conflicts`,',
+              '`kb.attributions`, `kb.receipts`, `kb.snapshots`, `kb.snapshot_revocations`.',
+              'Learned rules live on the device unless they are later admitted into those tables.',
+              '',
+              '`kb.anchor_maintenance` (Athena supersede/retire audit) is revoked from `anon` and',
+              '`authenticated`. Backing it up would need a privileged key, which this workflow refuses.',
+              'Live anchors still carry `provenance.supersedes` for replacements that remain published.',
+              '',
+              '## Restore',
+              '',
+              '1. Create a Supabase project and apply every file in `schema/migrations/` in filename order.',
+              '2. Recreate the public read surface from those migrations (`public.kb_anchors`, digest RPCs,',
+              '   `kb_contributions_admitted`).',
+              '3. Load anchors. Map backup `id` to `kb.anchors.anchor_id`. Example with the service role',
+              '   on the NEW project only (never put that key in this repo):',
+              '',
+              '```sql',
+              '-- after migrations, as postgres on the restore target',
+              '-- \\copy is not required; insert from the NDJSON with any script that maps:',
+              '--   id -> anchor_id, and the remaining public columns onto kb.anchors.',
+              '```',
+              '',
+              '4. Load admitted contributions only if you also restore the original signed rows from a',
+              '   private dump. The public RPC omits signatures, so this branch restores the readable',
+              '   fact text, not the writer proof.',
+              '5. Point the app at the restored project URL and publishable key.',
+              '',
+              'Current counts: anchors=' + manifest.counts.kb_anchors +
+                ', admitted_contributions=' + manifest.counts.kb_contributions_admitted +
+                ', sources=' + manifest.counts.sources +
+                ', public_supersede_records=' + manifest.counts.anchor_supersede_history + '.',
+              '',
+              '## Near-live trigger (optional, not enabled)',
+              '',
+              'A 15-minute schedule already keeps this branch current and keeps the free Supabase',
+              'project from pausing. To refresh within seconds of a new fact, Nic would add a',
+              'Database Webhook or Edge Function that POSTs GitHub `repository_dispatch` with',
+              '`event_type=supabase-backup`. That caller needs a GitHub token stored in Supabase.',
+              'This repo does not add that token.',
+              '',
+              'Manual refresh: Actions → Supabase backup → Run workflow.',
+              ''
+            ].join('\n');
+          }
+
+          async function main() {
+            const cfg = readPublicConfig();
+            assertPublicKey(cfg.key);
+            fs.rmSync(OUT, { recursive: true, force: true });
+            fs.mkdirSync(OUT, { recursive: true });
+
+            const anchorsDigest = await fetchDigest(cfg, 'kb_anchors_digest');
+            const contribDigest = await fetchDigest(cfg, 'kb_contributions_digest');
+            const anchors = await fetchAnchors(cfg);
+            const admitted = await fetchAdmitted(cfg);
+            if (anchors.length !== anchorsDigest.count) {
+              throw new Error('anchor count mismatch: rows=' + anchors.length + ' digest=' + anchorsDigest.count);
+            }
+            if (admitted.length !== contribDigest.count) {
+              throw new Error('admitted count mismatch: rows=' + admitted.length + ' digest=' + contribDigest.count);
+            }
+
+            scanPrivate(anchors, 'kb_anchors');
+            scanPrivate(admitted, 'kb_contributions_admitted');
+
+            const sources = sourcesFrom(anchors);
+            const supersede = supersedeHistory(anchors);
+            scanPrivate(sources, 'sources');
+            scanPrivate(supersede, 'supersede');
+
+            const files = [];
+            files.push(writeFile('data/kb_anchors.ndjson', ndjson(anchors)));
+            files.push(writeFile('data/kb_contributions_admitted.ndjson', ndjson(admitted)));
+            files.push(writeFile('data/sources.json', stableStringify(sources) + '\n'));
+            files.push(writeFile('data/anchor_supersede_history.ndjson', ndjson(supersede)));
+            files.push(writeFile('data/kb_anchors_digest.json', stableStringify(anchorsDigest) + '\n'));
+            files.push(writeFile('data/kb_contributions_digest.json', stableStringify(contribDigest) + '\n'));
+            files.push(...copySchema());
+
+            const manifest = {
+              schema: 'FORGE-SUPABASE-BACKUP/v1',
+              project_ref: 'hqcvywujrygbnaowgwln',
+              read_role: 'anon/publishable',
+              counts: {
+                kb_anchors: anchors.length,
+                kb_contributions_admitted: admitted.length,
+                sources: sources.length,
+                anchor_supersede_history: supersede.length
+              },
+              digests: {
+                kb_anchors: anchorsDigest,
+                kb_contributions_admitted: contribDigest
+              },
+              files: files.slice().sort((a, b) => a.path.localeCompare(b.path, 'en'))
+            };
+            const readme = readmeText(manifest);
+            files.push(writeFile('README.md', readme));
+            manifest.files = files.slice().sort((a, b) => a.path.localeCompare(b.path, 'en'));
+            writeFile('MANIFEST.json', stableStringify(manifest) + '\n');
+
+            process.stdout.write(JSON.stringify({
+              ok: true,
+              out: OUT,
+              counts: manifest.counts,
+              files: manifest.files.length + 1
+            }) + '\n');
+          }
+
+          main().catch(err => {
+            console.error(err && err.stack || err);
+            process.exit(1);
+          });
+          NODE
+      - name: Commit orphan branch supabase-backup only when changed
+        env:
+          BACKUP_OUT: ${{ runner.temp }}/supabase-backup
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin supabase-backup >/dev/null 2>&1; then
+            git fetch origin supabase-backup
+            git checkout -B supabase-backup FETCH_HEAD
+          else
+            git checkout --orphan supabase-backup
+          fi
+          git rm -rf . >/dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a "$BACKUP_OUT"/. .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No backup changes; skipping commit."
+            exit 0
+          fi
+          git commit -m "backup: refresh shared Supabase knowledge"
+          git push origin supabase-backup
