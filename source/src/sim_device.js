@@ -1008,6 +1008,10 @@
     const glosses = sense && root.KQFrame && KQFrame.glossClauses ? KQFrame.glossClauses(topic, sense.gloss, root.forge) : [];
     const docs = (fetched.docs || []).slice();
     glosses.forEach(text => docs.push({ text: text, publisher: 'Open English WordNet', source_id: 'oewn', lineage: 'oewn', counts: true, asked: 'What is a ' + topic + '?' }));
+    docs.forEach(doc => {
+      if (!doc || !doc.text || !root.KQFrame || !KQFrame.clause) return;
+      try { doc.frame = KQFrame.clause(doc.text, root.forge); } catch (e) { doc.frame = null; }
+    });
     try {
       const got = await pyCall({ op: 'gather', topic: topic, prompt: question || '', budget: 4, timeout: 2, network: false, lexicon: false, documents: docs });
       if (got && Array.isArray(got.clauses)) {

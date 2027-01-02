@@ -1449,12 +1449,20 @@ def propose_rows(facts: list[dict[str, Any]], question: str = "") -> dict[str, A
                  "kartr": {"text": "the " + str(prop) + " of " + str(head), "head": str(prop), "det": "the",
                            "of": {"text": str(head), "head": str(head)}},
                  "pred": {"type": "np", "text": shown, "head": str(value)}}
+        shown_claim = "The " + str(prop) + " of " + str(head) + " is " + shown + "."
+        from rmc_engine_v1.athena_gate import gate_claim
+        anchors = [{"id": str(pub.get("publisher") or pub.get("host") or "anchor"), "text": shown_claim, "source": "hosted"} for pub in (fact.get("publishers") or []) if isinstance(pub, dict)]
+        gated = gate_claim(shown_claim, question or ("What is the " + str(prop) + " of " + str(head) + "?"), anchors or [{"id": "claim", "text": shown_claim, "source": "hosted"}], frame)
+        if not gated.get("parsed") or gated.get("drift") != "clean" or not gated.get("gilligan_ok"):
+            rejected.append({"head": head, "property": prop, "rule": gated.get("gilligan") or "GILLIGAN-UNREAD", "drift": gated.get("drift")})
+            continue
         proposals.append({
             "schema": SCHEMA, "head": head, "property": prop, "value": value,
             "unit": fact.get("unit"), "hosts": fact.get("hosts") or [], "publishers": fact.get("publishers") or [],
             "lineages": lins, "k": len(lins), "atom": atom, "clause": clause, "frame": frame, "question": question,
             "admitted": False, "phone_remember": False, "supabase_write": False, "calls_llm": False,
-            "store": "proposal", "method": "lookup", "gilligan": "GILLIGAN-STRUCTURE-OK",
+            "store": "proposal", "method": "lookup", "gilligan": gated.get("gilligan"),
+            "packet": gated.get("packet"), "drift": gated.get("drift"), "epsilon_s": gated.get("epsilon_s"),
         })
     return {"proposals": proposals, "rejected": rejected, "calls_llm": False, "supabase_write": False}
 

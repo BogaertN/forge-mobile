@@ -64,8 +64,11 @@ def _sentence(text: str) -> str:
 
 
 def _about(topic: str, sentence: str) -> bool:
-    word = re.escape(topic.lower())
-    return re.search(r"\b" + word + r"(es|s)?\b", sentence.lower()) is not None
+    from rmc_engine_v1.athena_gate import frame_of, subject_of
+    frame = frame_of(sentence)
+    head = subject_of(frame)
+    want = str(topic or "").lower()
+    return bool(frame and head and head in {want, want + "s", want[:-1] if want.endswith("s") else want})
 
 
 def fetch_wikidata(topic: str, http: Http) -> list[dict[str, Any]]:
@@ -168,7 +171,9 @@ def fetch_eol(topic: str, http: Http) -> list[dict[str, Any]]:
     if not hit:
         return []
     content = str(hit.get("content") or hit.get("title") or "")
-    if not re.search(r"\b(is|are|was|were)\b", content, flags=re.I):
+    from rmc_engine_v1.athena_gate import frame_of
+    parsed = frame_of(content if content.endswith(".") else content + ".")
+    if not parsed or str(parsed.get("kriya") or "") != "be":
         return []
     text = _sentence(content if _about(topic, content) else topic[:1].upper() + topic[1:] + " is " + content)
     if not _about(topic, text):
