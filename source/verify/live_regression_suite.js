@@ -146,6 +146,22 @@ T('shared packs are pulled only after the extended lexicon can parse them', () =
   const late = full.pullHostedSharedPack(fs.readFileSync(path.join(ROOT, 'packs/confirmed_shared/h.json'), 'utf8'));
   expect(((late.view && late.view.admitted) || []).some(r => /herons are long-legged wading birds/i.test(r.text || '')), 'extended lexicon dropped the heron row');
 });
+T('a stored crate measurement answers when that scene was measured', () => {
+  const store = {};
+  const saved = { self: global.self, window: global.window, localStorage: global.localStorage, KSimDevice: global.KSimDevice };
+  global.self = global;
+  global.window = global;
+  global.localStorage = { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = String(v); } };
+  delete require.cache[require.resolve(ROOT + '/src/sim_device.js')];
+  require(ROOT + '/src/sim_device.js');
+  const device = global.KSimDevice;
+  expect(device.sceneWhen('When did I push the crate?') === '', 'a missing scene answered');
+  device.writeScene('push the crate', { body: { noun: 'crate' } });
+  const said = device.sceneWhen('When did I push the crate?');
+  expect(/^The crate scene was measured at \d{4}-\d{2}-\d{2}T/.test(said), said);
+  expect(device.sceneWhen('When did I push the bottle?') === '', 'a different noun used the crate time');
+  global.self = saved.self; global.window = saved.window; global.localStorage = saved.localStorage; global.KSimDevice = saved.KSimDevice;
+});
 T('a planned story speaks even when no clause was admitted', () => {
   const row = runBundle('import json\nfrom rmc_engine_v1.creative import compose\nframe={"speech_act":"narrate","adj":[{"np":{"head":"godwit"}}]}\nprint(json.dumps(compose("Tell me a story about a godwit", frame, {"creative_act":"narrate","creative_events":["The godwit frequented tidal shorelines.","It migrated south in winter."]})))');
   expect(row && /frequented tidal shorelines/.test(row.text || '') && !/do not have a fact/.test(row.text || ''), JSON.stringify(row && (row.text || row)));

@@ -1,4 +1,4 @@
-/* 4.9.311: held-out gaps are filled from the parse, the clock, handbook density, and an ask. */
+/* 4.9.312: held-out gaps are filled from the parse, the clock, handbook density, and an ask. */
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
@@ -63,7 +63,7 @@ T('an unknown name is asked rather than held in silence', () => {
   const { frame, row } = ask('What is the capital of Nareth?');
   expect((frame.unknown_names || []).indexOf('Nareth') >= 0, JSON.stringify(frame.unknown_names));
   expect(row.answer_path === 'ask' && /What is Nareth/.test(row.reply || ''), JSON.stringify({ reply: row.reply, path: row.answer_path }));
-  expect(read('VERSION').trim() === '4.9.311', 'VERSION');
+  expect(read('VERSION').trim() === '4.9.312', 'VERSION');
 });
 
 if (require.main === module) {

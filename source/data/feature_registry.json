@@ -1,5 +1,5 @@
 {
-  "version": "4.9.311",
+  "version": "4.9.312",
   "features": [
     {
       "id": "A-01",
@@ -4488,18 +4488,28 @@
       "id": "R4313-WORD-PLAN",
       "name": "Clause splits and simulator plans read words",
       "claim": "Partial",
-      "note": "4.9.311: a concessive or causal sentence splits by its words. A simulator plan reads the frame. A sense is chosen by resonance with the clause.",
+      "note": "4.9.312: a concessive or causal sentence splits by its words. A simulator plan reads the frame. A sense is chosen by resonance with the clause.",
       "proof": [
         "verify/r4313_suite.js",
-        "CONFLICTS.md v4.9.311"
+        "CONFLICTS.md v4.9.312"
+      ]
+    },
+    {
+      "id": "R4315-SCENE-MEMORY",
+      "name": "A measured scene keeps its clock time, and shared packs wait for the lexicon",
+      "claim": "Partial",
+      "note": "4.9.312: a successful measurement is kept with its clock time. Shared packs are pulled only after the extended lexicon can parse them, and Ask waits for that pull.",
+      "proof": [
+        "verify/live_regression_suite.js",
+        "CONFLICTS.md v4.9.312"
       ]
     }
   ],
-  "count": 409,
+  "count": 410,
   "claims": {
     "Implemented": 112,
     "Not feasible on phone": 28,
-    "Partial": 213,
+    "Partial": 214,
     "Missing": 9,
     "Out of scope / parked": 47
   }
