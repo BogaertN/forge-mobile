@@ -26,6 +26,7 @@ if S.get('version') != VERSION: die('summary version %s != VERSION %s' % (S.get(
 if S.get('tree_sha256') != tree: die('the tree changed after verification (tree hash mismatch); re-run verification')
 SHIP = json.loads(subprocess.run(['node', 'tools/shipset.js'], capture_output=True, text=True, check=True).stdout)
 commit = git('rev-parse', 'HEAD') or 'uncommitted'; cdate = git('log', '-1', '--format=%cI') or 'unknown'
+created = ((git('log', '--reverse', '--format=%cI') or '').splitlines() or ['unknown'])[0]
 dirty = bool(git('status', '--porcelain', '--untracked-files=no'))
 tests = {'pass': S['passed'], 'fail': FL, 'not_run': NR, 'total': S['total']}  # NOT_RUN checks are never counted as passed
 SITE = os.path.join(OUT, 'site'); SINGLE = os.path.join(OUT, 'single')
@@ -41,7 +42,7 @@ if reg.get('version') != VERSION: die('feature registry version %s != %s' % (reg
 put('sw.js', open('sw.js').read().replace('__FORGE_VERSION__', VERSION))
 man = json.load(open('manifest.json')); man['version'] = VERSION; put('manifest.json', json.dumps(man, ensure_ascii=False))
 put('src/features.js', open(os.path.join(OUT, 'verify', 'features.js'), 'rb').read())
-info = {'version': VERSION, 'commit': commit, 'commit_date': cdate, 'built': cdate, 'tree_dirty': dirty, 'tests': tests, 'tree_sha256': tree, 'sw_cache': 'forge-mobile-v' + VERSION, 'registry_version': reg['version'], 'registry_count': reg['count']}
+info = {'version': VERSION, 'commit': commit, 'commit_date': cdate, 'created': created, 'built': cdate, 'tree_dirty': dirty, 'tests': tests, 'tree_sha256': tree, 'sw_cache': 'forge-mobile-v' + VERSION, 'registry_version': reg['version'], 'registry_count': reg['count']}
 put('src/build-info.js', 'window.FORGE_BUILD=' + json.dumps(info, sort_keys=True) + ';\n')
 sha = lambda b: hashlib.sha256(b).hexdigest()
 rel = {'version': VERSION, 'commit': commit, 'built': cdate, 'tests': tests, 'files': [{'path': f, 'sha256': sha(open(os.path.join(SITE, f), 'rb').read())} for f in sorted(SHIP + ['src/features.js']) if f.startswith('src/') or f in ('index.html', 'styles.css', 'sw.js', 'manifest.json', 'data/feature_registry.json')]}

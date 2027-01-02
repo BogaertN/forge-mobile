@@ -39,12 +39,19 @@ T('a how-tall question about Forge does not invent a height', () => {
   const { row } = ask('How tall are you?');
   expect(row.product_reply !== true && !/years old/.test(row.reply || ''), JSON.stringify(row.reply));
 });
-T('a named material with agreeing handbook figures plans buoyancy', () => {
+T('a density from the handbook table is not used, and a missing density asks', () => {
   const env = Object.assign({}, process.env, { PYTHONPATH: path.join(ROOT, 'engine') });
-  const proc = cp.spawnSync('python3', ['-c', 'import json\nfrom rmc_engine_v1.sim_device import plan, solve\np=plan("What happens if I drop a cork in water?")\nprint(json.dumps({"ok":p.get("ok"),"solver":p.get("solver"),"outcome":solve(p).get("outcome") if p.get("ok") else None}))'], { cwd: ROOT, env, encoding: 'utf8' });
+  const proc = cp.spawnSync('python3', ['-c', 'import json\nfrom rmc_engine_v1.sim_device import plan\np=plan("What happens if I drop a cork in water?")\nprint(json.dumps({"ok":p.get("ok"),"reason":p.get("reason"),"missing":p.get("missing")}))'], { cwd: ROOT, env, encoding: 'utf8' });
   expect(proc.status === 0, proc.stderr);
   const out = JSON.parse(proc.stdout);
-  expect(out.ok === true && out.solver === 'buoyancy_ondevice' && out.outcome === 'float', JSON.stringify(out));
+  expect(out.ok !== true && (out.reason === 'unknown_fluid' || out.missing === 'density'), JSON.stringify(out));
+  const asked = ask('What happens if I drop a cork in water?');
+  expect(/density/.test(asked.row.reply || ''), JSON.stringify(asked.row.reply));
+});
+T('self-age is measured from the first recorded commit, not a fixed date string', () => {
+  expect(!/2026-10-11/.test(read('src/selfmodel.js')), 'fixed creation string');
+  const { row } = ask('How old are you?');
+  expect(row.product_reply === true && /years old/.test(row.reply || ''), JSON.stringify(row.reply));
 });
 T('a missing depth is asked, and a scale with no prior scene asks what happened', () => {
   const depth = ask('What happens if I push a crate that is 0.5 meters tall and 0.3 meters wide at the top?');

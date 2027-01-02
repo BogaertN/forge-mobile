@@ -151,6 +151,8 @@ def plan(question: str, frame: dict[str, Any] | None = None, facts: list[dict[st
     remembered = memory_facts(memory)
     # A quantity the question states is already on the frame. Remembered rows fill only what it did not state.
     reading = read(q, frame, (remembered or []) + list(facts or []))
+    if isinstance(reading, dict):
+        reading["facts"] = list(facts or [])
     if reading.get("hold"):
         return _hold(q, reading.get("reason") or "hold", reading.get("missing") or "frame", frame_rule=reading.get("reason"))
     from rmc_engine_v1.sim_karaka import karaka_key
@@ -721,11 +723,37 @@ def _pair(table: dict[str, Any], key: str, field: str, rel: float = 0.15) -> flo
     return (a + b) / 2.0
 
 
-def _fluid_density(name: str) -> float | None:
-    from rmc_engine_v1.sim_scene import defaults
-    fluids = defaults().get("fluids") or {}
-    key = {"saltwater": "seawater", "brine": "seawater"}.get(name, name)
-    return _pair(fluids, key, "rho")
+def _admitted_density(reading: dict[str, Any], head: str) -> float | None:
+    """A density speaks only when the reading already carries a fact two publishers admitted."""
+    facts = reading.get("facts") if isinstance(reading.get("facts"), list) else []
+    want = str(head or "").strip().lower()
+    for fact in facts:
+        if not isinstance(fact, dict):
+            continue
+        if str(fact.get("property") or "") != "density":
+            continue
+        if str(fact.get("head") or "").strip().lower() != want:
+            continue
+        hosts = []
+        for pub in fact.get("publishers") or []:
+            host = str((pub or {}).get("host") or "") if isinstance(pub, dict) else ""
+            if host and host not in hosts and "wikidata" not in host and "wikipedia" not in host and "wikimedia" not in host:
+                hosts.append(host)
+        if len(hosts) < 2 or fact.get("gilligan_ok") is not True:
+            continue
+        try:
+            rho = float(fact.get("value"))
+        except (TypeError, ValueError):
+            continue
+        if rho > 0:
+            return rho
+    return None
+
+
+def _fluid_density(name: str, reading: dict[str, Any] | None = None) -> float | None:
+    if isinstance(reading, dict):
+        return _admitted_density(reading, name)
+    return None
 
 
 def _thermal_row(name: str) -> dict[str, float] | None:
@@ -747,8 +775,11 @@ def _body_density(reading: dict[str, Any]) -> tuple[float | None, str]:
     props = reading.get("props") if isinstance(reading.get("props"), dict) else {}
     stated_rho = props.get("density")
     if isinstance(stated_rho, (int, float)) and not isinstance(stated_rho, bool) and stated_rho > 0:
-        material = props.get("material")
-        return float(stated_rho), ("lexicon " + str(material)) if material else "lexicon"
+        admitted = _admitted_density(reading, str(reading.get("patient") or ""))
+        if admitted is not None:
+            return admitted, "two publishers"
+        if props.get("_density_stated"):
+            return float(stated_rho), "stated"
     h, w, d, mass = props.get("height"), props.get("width"), props.get("depth"), props.get("mass")
     if mass and h and w and d:
         depth = float(d)
@@ -772,26 +803,9 @@ def _body_density(reading: dict[str, Any]) -> tuple[float | None, str]:
             vol = 0
         if vol > 0:
             return float(known["mass"]) / vol, "physical_defaults"
-    from rmc_engine_v1.athena_props import _density_of, _WORD_ALIAS, _material_rows
-    key = _WORD_ALIAS.get(str(reading.get("patient") or ""), str(reading.get("patient") or ""))
-    rho = _density_of(key)
-    if rho:
-        return rho, "handbook"
-    words = []
-    for adj in reading.get("adjectives") or []:
-        words.append(str(adj or "").strip().lower())
-    phrase = str(reading.get("phrase") or reading.get("patient_text") or "")
-    words.extend(w for w in phrase.lower().replace("-", " ").split() if w)
-    rows = _material_rows()
-    hits = []
-    for word in words:
-        alias = _WORD_ALIAS.get(word, word)
-        if alias in rows and alias not in hits:
-            hits.append(alias)
-    if len(hits) == 1:
-        rho = _density_of(hits[0])
-        if rho:
-            return rho, "handbook " + hits[0]
+    admitted = _admitted_density(reading, str(reading.get("patient") or ""))
+    if admitted is not None:
+        return admitted, "two publishers"
     return None, "missing"
 
 
@@ -835,7 +849,7 @@ def _with_body(problem: dict[str, Any], reading: dict[str, Any]) -> dict[str, An
 
 def _buoyancy_problem(q: str, reading: dict[str, Any], key: str | None) -> dict[str, Any]:
     fluid = str(reading.get("fluid") or "")
-    rho_f = _fluid_density(fluid)
+    rho_f = _fluid_density(fluid, reading)
     if rho_f is None:
         return _hold(q, "unknown_fluid", "fluid", fluid=fluid, body=reading.get("patient"))
     spanned = _interval_problem(q, reading, key, fluid, rho_f)
@@ -843,15 +857,6 @@ def _buoyancy_problem(q: str, reading: dict[str, Any], key: str | None) -> dict[
         return _with_body(spanned, reading)
     rho_b, src = _body_density(reading)
     if rho_b is None:
-        from rmc_engine_v1.athena_props import density_span, _WORD_ALIAS
-        key_name = _WORD_ALIAS.get(str(reading.get("patient") or ""), str(reading.get("patient") or ""))
-        span = density_span(key_name)
-        if span:
-            props = dict(reading.get("props") or {})
-            props["density_lo"], props["density_hi"] = span
-            spanned = _interval_problem(q, dict(reading, props=props), key, fluid, rho_f)
-            if spanned is not None:
-                return _with_body(spanned, reading)
         return _hold(q, "property_missing", "density", body=reading.get("patient"), fluid=fluid)
     return _with_body(_problem(q, "buoyancy_ondevice", key, patient=reading.get("patient"), phrase=reading.get("phrase"),
                                fluid=fluid, rho_body=rho_b, rho_fluid=rho_f, density_source=src), reading)

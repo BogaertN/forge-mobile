@@ -1584,6 +1584,104 @@ def tick_gaps(gaps: list[dict[str, Any]], *, now: float = 0, http: Http = _http,
     return {"log": log, "proposals": proposals, "ledger": book, "calls_llm": False, "supabase_write": False, "phone_remember": False}
 
 
+def _leading_number(text: str) -> float | None:
+    s = str(text or "").strip()
+    buf = []
+    for ch in s:
+        if ch.isdigit() or (ch == "." and "." not in buf):
+            buf.append(ch)
+        elif buf:
+            break
+        elif ch in "+-":
+            buf.append(ch)
+        else:
+            break
+    if not buf or buf == ["."] or buf == ["-"]:
+        return None
+    try:
+        return float("".join(buf))
+    except ValueError:
+        return None
+
+
+def _density_kg_m3(text: str) -> float | None:
+    raw = str(text or "")
+    n = _leading_number(raw)
+    if n is None or n <= 0:
+        return None
+    low = raw.lower()
+    if "kg/m" in low:
+        return n
+    if "g/cm" in low or "g/cu" in low or "g/ml" in low or n < 30:
+        return n * 1000.0
+    return n
+
+
+def _walk_density(node: Any, refs: dict[int, dict[str, Any]], out: list[dict[str, Any]]) -> None:
+    if isinstance(node, list):
+        for item in node:
+            _walk_density(item, refs, out)
+        return
+    if not isinstance(node, dict):
+        return
+    if str(node.get("TOCHeading") or "") == "Density":
+        for info in node.get("Information") or []:
+            if not isinstance(info, dict):
+                continue
+            ref = refs.get(int(info.get("ReferenceNumber") or 0)) or {}
+            url = str(ref.get("URL") or "")
+            host = _host(url)
+            publisher = str(ref.get("SourceName") or "")
+            values = (((info.get("Value") or {}).get("StringWithMarkup")) or [])
+            for item in values:
+                rho = _density_kg_m3(str((item or {}).get("String") or ""))
+                if rho and host and publisher and not _blocked(url):
+                    out.append({"value": rho, "host": host, "publisher": publisher, "url": url})
+    for key in ("Record", "Section"):
+        if key in node:
+            _walk_density(node.get(key), refs, out)
+
+
+def admit_density(name: str, raw: str, question: str = "") -> dict[str, Any]:
+    """Admit a density only when two independent publishers in a gathered record agree and Gilligan passes."""
+    try:
+        doc = json.loads(raw or "")
+    except Exception:
+        return {"ok": False, "fact": None, "reason": "unreadable", "calls_llm": False}
+    refs = {}
+    for ref in doc.get("Record", {}).get("Reference") or []:
+        if isinstance(ref, dict) and ref.get("ReferenceNumber") is not None:
+            refs[int(ref["ReferenceNumber"])] = ref
+    found: list[dict[str, Any]] = []
+    _walk_density(doc, refs, found)
+    by_host: dict[str, dict[str, Any]] = {}
+    for row in found:
+        by_host.setdefault(row["host"], row)
+    rows = list(by_host.values())
+    packed = gilligan([{
+        "head": name, "property": "density", "value": row["value"],
+        "publishers": [{"publisher": row["publisher"], "host": row["host"], "url": row["url"]} for row in rows],
+    }])
+    if not packed.get("ok") or len(rows) < 2:
+        return {"ok": False, "fact": None, "reason": "two_publishers_required", "rows": rows, "calls_llm": False}
+    vals = [float(row["value"]) for row in rows]
+    lo, hi = min(vals), max(vals)
+    if lo and (hi - lo) / lo > REL:
+        return {"ok": False, "fact": None, "reason": "publishers_disagree", "lo": lo, "hi": hi, "rows": rows, "calls_llm": False}
+    rho = sum(vals) / len(vals)
+    claim = "The density of " + str(name) + " is " + str(round(rho, 3)) + " kilograms per cubic meter."
+    from rmc_engine_v1.athena_gate import gate_claim
+    gated = gate_claim(claim, question or ("What is the density of " + str(name) + "?"), [{"id": "density", "text": claim, "source": "athena"}], None)
+    if gated.get("drift") != "clean" or gated.get("gilligan_ok") is not True:
+        return {"ok": False, "fact": None, "reason": "gilligan", "gate": gated, "calls_llm": False}
+    fact = {
+        "head": name, "property": "density", "value": rho, "unit": "kg/m^3",
+        "publishers": [{"publisher": row["publisher"], "host": row["host"], "url": row["url"]} for row in rows],
+        "gilligan_ok": True, "text": claim, "fact": False, "may_store_as_fact": False,
+    }
+    return {"ok": True, "fact": fact, "rho": rho, "calls_llm": False}
+
+
 def facts_for(kind: str, name: str, http: Http = _http) -> dict[str, Any]:
     if kind == "chemical":
         return fetch_chemical(name, http)

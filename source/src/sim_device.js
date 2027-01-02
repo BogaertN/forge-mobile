@@ -344,58 +344,17 @@
           if (again && again.problem && again.problem.ok) { pl = again; p = again.problem; }
         }
       }
-      if (p && !p.ok && p.missing === 'density' && (p.body || p.patient)) {
-        const who = p.body || p.patient;
-        const hit = await pyCall({ op: 'material_density', words: materialWords(question, who), fluid: p.fluid || '' });
-        if (hit && hit.determined && hit.lo != null && hit.hi != null) {
-          const facts = [{ head: who, property: 'density_lo', value: hit.lo }, { head: who, property: 'density_hi', value: hit.hi }, { head: who, property: 'material', value: hit.class || '' }];
-          const again = await pyCall({ op: 'plan', question: question, frame: frame, memory: memoryRows(memory), facts: facts });
-          if (again && again.problem && again.problem.ok) { pl = again; p = again.problem; }
-          else if (again && again.problem && again.problem.ask_kind) p = Object.assign({}, again.problem, { ambiguous: true, ask_kind: true, materials: hit.materials || [], material_class: hit.class || '' });
-        } else if (hit && hit.ok && hit.rho && !hit.ambiguous) {
-          const facts = [{ head: who, property: 'density', value: hit.rho }, { head: who, property: 'material', value: hit.material }];
-          const again = await pyCall({ op: 'plan', question: question, frame: frame, memory: memoryRows(memory), facts: facts });
-          if (again && again.problem && again.problem.ok) { pl = again; p = again.problem; }
-        } else if (hit && (hit.straddles || hit.span)) {
-          p = Object.assign({}, p, { ambiguous: true, ask_kind: true, missing: 'kind', materials: hit.materials || [], material_class: hit.class || '' });
-        } else {
-          let agreed = await pyCall({ op: 'agree_density', rows: await openDensity(who), fluid: p.fluid || '' });
-          if (!agreed || !agreed.use) {
-            const derived = await pyCall({ op: 'derive_density', rows: await openMeasures(who), fluid: p.fluid || '' });
-            if (derived) agreed = derived;
-          }
-          root.FORGE_DENSITY_LOOKUP = Object.assign({ name: who, fact: false, may_store_as_fact: false }, agreed || {});
-          if ((!agreed || !agreed.use) && memory && memory.creative_act) {
-            const grounded = await neighbourDensity(who, p.fluid || '');
-            if (grounded && grounded.use && grounded.lo != null && grounded.hi != null) {
-              const facts = [{ head: who, property: 'density_lo', value: grounded.lo }, { head: who, property: 'density_hi', value: grounded.hi }, { head: who, property: 'material', value: grounded.class || 'neighbour' }];
-              const again = await pyCall({ op: 'plan', question: question, frame: frame, memory: memoryRows(memory), facts: facts });
-              if (again && again.problem && again.problem.ok) {
-                again.problem.imagined = true;
-                again.problem.taint = 'sandbox';
-                pl = again; p = again.problem;
-                root.FORGE_DENSITY_LOOKUP = Object.assign({ name: who }, grounded);
-              }
-            }
-          }
-          if (agreed && agreed.use && agreed.determined && agreed.lo != null && agreed.hi != null) {
-            const facts = [{ head: who, property: 'density_lo', value: agreed.lo }, { head: who, property: 'density_hi', value: agreed.hi }, { head: who, property: 'material', value: agreed.class || '' }];
-            const again = await pyCall({ op: 'plan', question: question, frame: frame, memory: memoryRows(memory), facts: facts });
-            if (again && again.problem && again.problem.ok) {
-              again.problem.derivation = agreed.trace || [];
-              again.problem.derived = true;
-              pl = again; p = again.problem;
-            }
-          } else if (agreed && agreed.use && agreed.rho) {
-            const facts = [{ head: who, property: 'density', value: agreed.rho }, { head: who, property: 'material', value: '' }];
-            const again = await pyCall({ op: 'plan', question: question, frame: frame, memory: memoryRows(memory), facts: facts });
-            if (again && again.problem && again.problem.ok) {
-              again.problem.derivation = agreed.trace || [];
-              again.problem.derived = true;
-              pl = again; p = again.problem;
-            }
-          }
+      const densityFacts = [];
+      for (let pass = 0; pass < 2 && p && !p.ok && (p.missing === 'density' || p.reason === 'unknown_fluid'); pass++) {
+        let added = false;
+        for (const name of [p.fluid, p.body || p.patient]) {
+          if (!name || densityFacts.some(f => f && f.head === name)) continue;
+          const admitted = await gatherAdmittedDensity(name);
+          if (admitted) { densityFacts.push(admitted); added = true; }
         }
+        if (!added) break;
+        const again = await pyCall({ op: 'plan', question: question, frame: frame, memory: memoryRows(memory), facts: densityFacts });
+        if (again && again.problem) { pl = again; p = again.problem; }
       }
       if (p && p.ok && p.scene) lastScene = { question: question, scene: p.scene };
       /* The measurement runs first. Derive applies an admitted law to that receipt and decides the counterfactual. */
@@ -642,6 +601,21 @@
       class: 'neighbour', fact: false, may_store_as_fact: false, taint: 'sandbox', imagined: true,
       neighbours: figures.map(f => f.name), calls_llm: false
     };
+  }
+  async function gatherAdmittedDensity(name) {
+    let cid = null;
+    try {
+      const ids = await fetchT('https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/' + encodeURIComponent(name) + '/cids/JSON', 6000).then(r => r.ok ? r.json() : null);
+      cid = ((((ids || {}).IdentifierList || {}).CID) || [])[0] || null;
+    } catch (e) { cid = null; }
+    if (!cid) return null;
+    let raw = '';
+    try { raw = await fetchT('https://pubchem.ncbi.nlm.nih.gov/rest/pug_view/data/compound/' + encodeURIComponent(cid) + '/JSON?heading=Density', 8000).then(r => r.ok ? r.text() : ''); } catch (e) { raw = ''; }
+    if (!raw) return null;
+    try {
+      const admitted = await pyCall({ op: 'admit_density', name: name, raw: raw });
+      return admitted && admitted.fact ? admitted.fact : null;
+    } catch (e) { return null; }
   }
   async function openDensity(name) {
     const lex = root.forge && root.forge.lexicon;

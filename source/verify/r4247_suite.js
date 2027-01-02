@@ -144,8 +144,8 @@ def one(q, fr):
     return {"ok": True, "slope": p["scene"].get("slope_deg"), "grav": job["xml"].split("gravity=\\"")[1].split("\\"")[0], "check": __import__("rmc_engine_v1.sim_device", fromlist=["tip_check"]).tip_check(p["scene"]).get("slope")}
 print(json.dumps({k: one(body[k], body[k+"F"]) for k in ("floatQ","sinkQ","heatQ","warmQ","slopeQ")}))`,
     JSON.stringify({ floatQ, sinkQ, heatQ, warmQ, slopeQ, floatQF: frames.floatQ, sinkQF: frames.sinkQ, heatQF: frames.heatQ, warmQF: frames.warmQ, slopeQF: frames.slopeQ }));
-  expect(/floats in water/.test(out.floatQ.effect) && /below the density/.test(out.floatQ.why) && out.floatQ.store === false, JSON.stringify(out.floatQ));
-  expect(/sinks in oil/.test(out.sinkQ.effect) && /above the density/.test(out.sinkQ.why), JSON.stringify(out.sinkQ));
+  expect(out.floatQ.ok !== true && (out.floatQ.reason === 'unknown_fluid' || out.floatQ.reason === 'property_missing'), JSON.stringify(out.floatQ));
+  expect(out.sinkQ.ok !== true && (out.sinkQ.reason === 'unknown_fluid' || out.sinkQ.reason === 'property_missing'), JSON.stringify(out.sinkQ));
   expect(/boils/.test(out.heatQ.effect) && out.heatQ.after.phase === 'gas', JSON.stringify(out.heatQ));
   expect(/stays liquid/.test(out.warmQ.effect) && out.warmQ.after.temperature_c < 100 && out.warmQ.after.temperature_c > 80, JSON.stringify(out.warmQ));
   expect(out.slopeQ.slope === 30 && /^-?[0-9]/.test(out.slopeQ.grav) && !out.slopeQ.grav.startsWith('0 0'), JSON.stringify(out.slopeQ));

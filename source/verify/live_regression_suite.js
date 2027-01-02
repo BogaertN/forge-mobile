@@ -80,9 +80,9 @@ T('both resistor wordings plan the same circuit solver', () => {
   expect(applied.ok === true && applied.solver === 'circuits_wasm', JSON.stringify(applied));
   expect(current.ok === true && current.solver === 'circuits_wasm', JSON.stringify({ ok: current.ok, reason: current.reason, solver: current.solver }));
 });
-T('a wooden block in water plans the buoyancy solver', () => {
+T('a wooden block in water holds until two publishers admit the densities', () => {
   const p = plan('What happens if I place a wooden block in water?');
-  expect(p.ok === true && p.solver === 'buoyancy_ondevice', JSON.stringify({ ok: p.ok, reason: p.reason, solver: p.solver }));
+  expect(p.ok !== true && (p.reason === 'unknown_fluid' || p.missing === 'density'), JSON.stringify({ ok: p.ok, reason: p.reason, missing: p.missing }));
 });
 T('a satellite orbit plans the astronomy solver', () => {
   const p = plan('What happens if a satellite orbits Earth at 400 km?');

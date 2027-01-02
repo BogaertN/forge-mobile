@@ -161,18 +161,24 @@ function withClauses(payload, QF, F) {
   } catch (e) {}
   /* A capability question whose verb is an operation the compute grammar compiles has no manual sentence.
    * The verb set is math_ops.js, generated from computed_math.operation_lemmas. The clause is for this turn. */
-  /* A how-old question about Forge is answered from the clock and the creation date in the self-model. */
+  /* A how-old question about Forge is answered from the clock and the first recorded commit. */
   try {
     const fr = payload.frame;
-    const SM = (typeof module !== 'undefined' && module.exports) ? require('./selfmodel.js') : root.KSelf;
-    if (fr && fr.kartr && fr.kartr.kernel && fr.kriya === 'be' && String(fr.degree || '') === 'old' && SM && SM.CREATED) {
+    if (fr && fr.kartr && fr.kartr.kernel && fr.kriya === 'be' && String(fr.degree || '') === 'old') {
+      let created = (root && root.FORGE_BUILD && root.FORGE_BUILD.created) || '';
+      if (!created && typeof module !== 'undefined' && module.exports) {
+        const cp = require('child_process');
+        const path = require('path');
+        const got = cp.spawnSync('git', ['log', '--reverse', '--format=%cI'], { cwd: path.join(__dirname, '..', '..'), encoding: 'utf8' });
+        created = String(got.stdout || '').split('\n').map(s => s.trim()).find(Boolean) || '';
+      }
       const now = Date.now();
-      const born = Date.parse(SM.CREATED);
-      if (now && born && now >= born) {
+      const born = Date.parse(created);
+      if (created && now && born && now >= born) {
         const years = Math.floor((now - born) / (365.2425 * 24 * 3600 * 1000));
         const text = 'You are ' + years + ' years old.';
         const cl = QF.clause(text, F);
-        if (cl && cl.parsed) m.self = m.self.concat([{ id: 'self:age', text: text, tier: 'self', trust: 'trusted', clause: cl, source: 'self_model' }]);
+        if (cl && cl.parsed) m.self = m.self.concat([{ id: 'self:age', text: text, tier: 'self', trust: 'trusted', clause: cl, source: 'self_model', created: created }]);
       }
     }
   } catch (e) {}
