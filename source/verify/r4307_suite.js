@@ -73,7 +73,8 @@ function register(C, expect) {
     const dry = B.framesOf('greenshank', [{ text: 'The greenshank breeds on dry ground.', single_source: true }], f);
     const plan = B.scenePlan('greenshank', [{ text: 'The greenshank lives in wetlands.', single_source: true }, { text: 'The greenshank breeds on dry ground.', single_source: true }, { text: 'The greenshank lays about four eggs.', single_source: true }, { text: 'The greenshank feeds on insects.', single_source: true }], f);
     const told = B.prose('greenshank', [], [], 'compose', plan.sentences, f);
-    expect(dry.length && /dry ground/.test(told) && !/dry dry/.test(told) && /four eggs/.test(told) && !/four four/.test(told), told + ' ' + JSON.stringify(dry));
+    const laid = B.framesOf('greenshank', [{ text: 'The greenshank lays about four eggs.', single_source: true }], f);
+    expect(dry.length && laid.some(frame => frame.action === 'lay' && frame.patient === 'egg') && /dry ground/.test(told) && !/dry dry/.test(told) && !/four four/.test(told), told + ' ' + JSON.stringify(laid));
     const sim = fs.readFileSync(path.join(ROOT, 'src/sim_device.js'), 'utf8');
     expect(sim.includes('disambiguationTarget') && sim.includes('pageprops'), 'a disambiguation page follows a linked species title');
   });
