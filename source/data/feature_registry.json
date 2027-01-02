@@ -1,5 +1,5 @@
 {
-  "version": "4.9.304",
+  "version": "4.9.305",
   "features": [
     {
       "id": "A-01",
@@ -4473,13 +4473,23 @@
         "verify/r4311_suite.js",
         "CONFLICTS.md v4.9.304"
       ]
+    },
+    {
+      "id": "R4312-MECHANISM-GATE",
+      "name": "A learned mechanism is weighed by its gate and a story keeps its pronoun",
+      "claim": "Partial",
+      "note": "4.9.305: a mechanism receipt is placed and weighed by the solver gate. Derive applies an admitted law to a receipt that has a scene or a problem. A scene plan keeps later mentions as pronouns.",
+      "proof": [
+        "verify/r4312_suite.js",
+        "CONFLICTS.md v4.9.305"
+      ]
     }
   ],
-  "count": 407,
+  "count": 408,
   "claims": {
     "Implemented": 112,
     "Not feasible on phone": 28,
-    "Partial": 211,
+    "Partial": 212,
     "Missing": 9,
     "Out of scope / parked": 47
   }

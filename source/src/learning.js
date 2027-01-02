@@ -117,6 +117,11 @@
     const text = row.kind ? ('a ' + row.kind + ' has no ' + row.property) : (row.failed || row.id);
     doc.ledger = [{ id: row.id, text: text, status: 'refuted', at: row.valid_to, rule: row.id, reason: row.reason }].concat(doc.ledger || []).slice(0, 200);
   }
+  function gateOf(row, support) {
+    const Gate = isNode ? require('./learned_gate.js') : root.KLearnedGate;
+    if (!Gate || !Gate.admit) return { ok: false, reason: 'LEARNED-GATE-MISSING' };
+    return Gate.admit(row, { support: support === true, counterexample: support !== true });
+  }
   function settle(facts, ledger) {
     const doc = load();
     const led = (ledger || []).concat(doc.ledger || []);
@@ -127,10 +132,15 @@
     proposals.forEach(row => {
       const prev = byId[row.id];
       if (row.status === 'validated') {
+        const gated = gateOf(row, true);
+        if (!gated.ok) {
+          byId[row.id] = Object.assign({}, prev || {}, row, { status: 'validated', admitted: false, gate: gated });
+          return;
+        }
         byId[row.id] = Object.assign({}, prev || {}, row, {
           status: 'admitted', admitted: true, class: 'learned', hosted: false, deleted: false,
           admitted_at: (prev && prev.admitted_at) || now, valid_from: (prev && prev.valid_from) || now, valid_to: null,
-          validator: 'gilligan', reason: 'no_counterexample'
+          validator: 'gilligan', reason: 'no_counterexample', packet: gated.packet, gate: gated
         });
       } else if (row.status === 'refuted' && prev && prev.status === 'admitted') {
         retire(prev, row.reason, doc);
@@ -195,18 +205,26 @@
     const same = assigned && want.length === row.roles.length && want.every(role => assigned[role.role] === role.head) && expected.kriya === row.kriya;
     row.replay = { held_out: String(heldOut || ''), ok: !!same, at: new Date().toISOString() };
     if (same) {
-      row.status = 'admitted';
-      row.admitted = true;
-      row.class = 'learned';
-      row.admitted_at = row.admitted_at || new Date().toISOString();
-      row.valid_from = row.valid_from || row.admitted_at;
-      row.valid_to = null;
-      row.deleted = false;
+      const gated = gateOf(row, true);
+      row.gate = gated;
+      row.packet = gated.packet || null;
+      if (!gated.ok) {
+        row.status = 'validated';
+        row.admitted = false;
+      } else {
+        row.status = 'admitted';
+        row.admitted = true;
+        row.class = 'learned';
+        row.admitted_at = row.admitted_at || new Date().toISOString();
+        row.valid_from = row.valid_from || row.admitted_at;
+        row.valid_to = null;
+        row.deleted = false;
+      }
     } else if (row.status === 'admitted') {
       retire(row, 'replay_failed', doc);
     } else row.status = 'refuted';
     save(doc);
-    return { ok: !!same, rule: same ? 'LEARN-FRAME-ADMITTED' : 'LEARN-FRAME-REPLAY-FAILED', proposal: row };
+    return { ok: !!same && row.status === 'admitted', rule: same && row.status === 'admitted' ? 'LEARN-FRAME-ADMITTED' : (same ? 'LEARN-FRAME-GATE-HELD' : 'LEARN-FRAME-REPLAY-FAILED'), proposal: row };
   }
   function admitFrame(id) {
     const doc = load();

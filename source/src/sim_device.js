@@ -396,25 +396,14 @@
         }
       }
       if (p && p.ok && p.scene) lastScene = { question: question, scene: p.scene };
-      const decision = (p && p.ok && root.KMechanisms && typeof root.KMechanisms.prepare === 'function')
-        ? root.KMechanisms.prepare(p, root.KMechanisms.admitted()) : null;
-      if (continued && priorScene && decision && decision.law && p && p.scene && typeof root.KMechanisms.counterfactual === 'function') {
-        cf = root.KMechanisms.counterfactual(decision.law, root.KMechanisms.sceneValues(priorScene), root.KMechanisms.sceneValues(p.scene));
-      }
+      /* The measurement runs first. Derive applies an admitted law to that receipt and decides the counterfactual. */
+      const decision = null;
       if (out && out.status === 'ask') { /* the follow-up turn owns this question */ }
       else if (!p || !p.ok) {
         const reason = String((p && p.reason) || '');
         const ask = /property_missing|unknown_body|altitude_missing|sequence_missing/.test(reason) ? simAsk(question, p, (p && (p.substance || p.body)) || '') : null;
         if (ask) ask.missing = p && p.missing;
         out = { schema: 'FORGE-SIM-RECEIPT/v1', ok: false, status: ask ? 'ask' : 'no_problem', ask: ask, problem: p || null, reason: reason || null, missing: (p && p.missing) || null, calls_llm: false };
-      }
-      else if (decision && decision.applied && decision.kind === 'quantitative') {
-        out = await pyCall({ op: 'derive_quantitative', problem: p, law: decision.law, derived: decision });
-        if (out) out.method = 'learned_mechanism';
-      }
-      else if (decision && decision.applied) {
-        out = await pyCall({ op: 'derive_mechanism', problem: p, law: decision.law, derived: decision });
-        if (out) out.method = 'learned_mechanism';
       }
       else if (p.runtime === 'home_pc') out = await homePc(p, frame);
       else if (p.runtime === 'pyodide') out = await pyCall({ op: 'solve', problem: p });
@@ -425,7 +414,14 @@
         if (raw) { out = await pyCall({ op: 'finish', problem: p, raw }); out.assets_loaded = raw.assets_loaded; out.wasm_ms = raw.ms; out.raw = Object.assign({}, raw, { assets_loaded: undefined }); }
         if (decision && decision.reason === 'out_of_range') refitAfter = true;
       }
-      if (out && cf) out.counterfactual = cf;
+      if (out && Array.isArray(out.rows)) {
+        out.rows.forEach(row => {
+          if (!row || !row.sim) return;
+          row.sim.scene = p && p.scene || null;
+          row.sim.problem = p || null;
+          row.sim.prior_scene = priorScene || null;
+        });
+      }
       if (out) out.asked = question;
     } catch (e) { out = { schema: 'FORGE-SIM-RECEIPT/v1', ok: false, status: 'sim_error', error: String(e && e.message || e).slice(0, 240), calls_llm: false, asked: q }; }
     out.elapsed_ms = Date.now() - t0;

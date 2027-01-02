@@ -36,9 +36,8 @@ function register(C, expect) {
     expect(got.prediction.applied === true && got.prediction.outcome === 'topple' && got.prediction.value > 1 && got.prediction.fact === false, JSON.stringify(got.prediction));
     const far = M.counterfactual(row, values(0.4), values(0.05));
     expect(far.abduction.outcome === 'slide' && far.prediction.applied === false && far.prediction.reason === 'out_of_range' && far.action.do[0].to === 0.05, JSON.stringify(far.prediction));
-    const src = fs.readFileSync(path.join(ROOT, 'src/sim_device.js'), 'utf8');
-    const body = src.slice(src.indexOf('async function simulate'), src.indexOf('function propertyHold'));
-    expect(body.indexOf('continued = true') >= 0 && body.indexOf('KMechanisms.counterfactual') > body.indexOf('continued = true'), 'the follow-up builds the three steps');
+    const src = fs.readFileSync(path.join(ROOT, 'engine/rmc_engine_v1/world_model_v1.py'), 'utf8');
+    expect(src.indexOf('_mech_counterfactual') >= 0 && src.indexOf('"abduction", "action", "prediction"') >= 0, 'the follow-up builds the three steps');
     expect(fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8').includes('data-counterfactual'), 'label');
   });
 }

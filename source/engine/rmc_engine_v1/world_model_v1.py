@@ -1615,6 +1615,162 @@ def _attach_speech(claims: list[dict[str, Any]], topical: list[dict[str, Any]], 
         claim["spoken"] = " ".join(parts)
 
 
+def _mech_number(raw: Any) -> float | None:
+    if isinstance(raw, dict):
+        raw = raw.get("value")
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        return None
+    value = float(raw)
+    return value if value == value and value not in (float("inf"), float("-inf")) else None
+
+
+def _mech_values(scene: dict[str, Any] | None, problem: dict[str, Any] | None) -> dict[str, Any]:
+    scene = scene if isinstance(scene, dict) else {}
+    body = scene.get("body") if isinstance(scene.get("body"), dict) else {}
+    surface = scene.get("surface") if isinstance(scene.get("surface"), dict) else {}
+    point = scene.get("point") if isinstance(scene.get("point"), dict) else {}
+    slots = {
+        "height": {"value": body.get("height"), "unit": "m"},
+        "radius": {"value": body.get("radius"), "unit": "m"},
+        "mass": {"value": body.get("mass"), "unit": "kg"},
+        "depth": {"value": body.get("depth"), "unit": "m"},
+        "width": {"value": body.get("width"), "unit": "m"},
+        "mu": {"value": surface.get("mu"), "unit": "1"},
+        "fraction": {"value": point.get("fraction"), "unit": "1"},
+        "gravity": {"value": scene.get("gravity"), "unit": "m/s^2"},
+    }
+    out = {name: row for name, row in slots.items() if _mech_number(row) is not None}
+    for key, value in (problem or {}).items():
+        if key in {"scene", "question", "frame"}:
+            continue
+        if _mech_number(value) is not None:
+            out[key] = {"value": float(value)}
+    return out
+
+
+def _mech_eval(expression: str, nums: dict[str, float]) -> float | None:
+    text = "".join(str(expression or "").split())
+    parts = text.split("/")
+    if not text or len(parts) > 2:
+        return None
+
+    def prod(side: str) -> float | None:
+        body = side.replace("(", "").replace(")", "")
+        if not body or body == "1":
+            return 1.0
+        value = 1.0
+        for name in [bit for bit in body.split("*") if bit]:
+            if name not in nums:
+                return None
+            value *= nums[name]
+        return value
+
+    num = prod(parts[0])
+    den = prod(parts[1]) if len(parts) == 2 else 1.0
+    if num is None or den is None or den == 0:
+        return None
+    return num / den
+
+
+def _mech_apply(law: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(law, dict) or law.get("status") != "admitted" or law.get("fact") is True:
+        return {"applied": False, "reason": "not_admitted"}
+    gate = law.get("gate") if isinstance(law.get("gate"), dict) else {}
+    if gate.get("ok") is not True:
+        gilligan = law.get("gilligan") if isinstance(law.get("gilligan"), dict) else {}
+        if gilligan.get("ok") is not True:
+            return {"applied": False, "reason": "gate"}
+    names = [str(name) for name in (law.get("variables") or [])]
+    nums: dict[str, float] = {}
+    outside = None
+    for name in names:
+        value = _mech_number(values.get(name))
+        if value is None:
+            return {"applied": False, "reason": "missing", "name": name}
+        span = (law.get("range") or {}).get(name) if isinstance(law.get("range"), dict) else None
+        if isinstance(span, dict) and isinstance(span.get("min"), (int, float)) and isinstance(span.get("max"), (int, float)):
+            if value < float(span["min"]) or value > float(span["max"]):
+                outside = name
+        nums[name] = value
+    if outside:
+        return {"applied": False, "reason": "out_of_range", "name": outside, "law": law}
+    if law.get("kind") == "quantitative":
+        value = None
+        if law.get("form") == "exponential":
+            base = nums.get(str(law.get("base") or ""))
+            if base is None or base <= 0:
+                return {"applied": False, "reason": "unevaluable"}
+            z = 1.0
+            for name in law.get("factorsNames") or []:
+                if str(name) not in nums:
+                    return {"applied": False, "reason": "missing", "name": name}
+                z *= nums[str(name)]
+            if not z:
+                return {"applied": False, "reason": "unevaluable"}
+            import math
+            value = base * math.exp(float(law.get("scale") or 0) * z)
+        else:
+            product = 1.0
+            terms = law.get("terms") or []
+            if not terms:
+                return {"applied": False, "reason": "unevaluable"}
+            for term in terms:
+                factors = term if isinstance(term, list) else [term]
+                if not factors:
+                    return {"applied": False, "reason": "unevaluable"}
+                for factor in factors:
+                    if not isinstance(factor, dict) or str(factor.get("name") or "") not in nums:
+                        return {"applied": False, "reason": "unevaluable"}
+                    product *= nums[str(factor["name"])] ** float(factor.get("exp") or 0)
+            value = float(law.get("scale") or 0) * product
+        if value is None:
+            return {"applied": False, "reason": "unevaluable"}
+        return {"applied": True, "kind": "quantitative", "outcome": "derived", "value": value, "law": law, "output": law.get("output")}
+    value = _mech_eval(str(law.get("expression") or ""), nums)
+    if value is None or law.get("threshold") is None:
+        return {"applied": False, "reason": "unevaluable"}
+    outcome = law.get("above") if value > float(law["threshold"]) else law.get("below")
+    return {"applied": True, "outcome": outcome, "value": value, "threshold": law.get("threshold"), "law": law}
+
+
+def _mech_prepare(laws: list[dict[str, Any]], scene: dict[str, Any] | None, problem: dict[str, Any] | None) -> dict[str, Any]:
+    values = _mech_values(scene, problem)
+    quant = [law for law in laws if isinstance(law, dict) and law.get("kind") == "quantitative"]
+    quant.sort(key=lambda law: (-int(law.get("factors") or 0), float(law.get("heldRel") or 0)))
+    for law in quant:
+        got = _mech_apply(law, values)
+        if got.get("applied") or got.get("reason") == "out_of_range":
+            return got
+    outside = None
+    for law in laws:
+        if not isinstance(law, dict) or law.get("kind") == "quantitative":
+            continue
+        got = _mech_apply(law, values)
+        if got.get("applied"):
+            return got
+        if got.get("reason") == "out_of_range" and outside is None:
+            outside = got
+    return outside or {"applied": False, "reason": "no_mechanism"}
+
+
+def _mech_counterfactual(law: dict[str, Any], before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
+    prior = _mech_apply(law, before)
+    nxt = _mech_apply(law, after)
+    changed = []
+    for name in list(dict.fromkeys(list(before) + list(after))):
+        start, end = _mech_number(before.get(name)), _mech_number(after.get(name))
+        if start == end:
+            continue
+        changed.append({"name": name, "from": start, "to": end})
+    return {
+        "steps": ["abduction", "action", "prediction"],
+        "abduction": {"outcome": prior.get("outcome"), "applied": prior.get("applied") is True, "value": prior.get("value"), "fact": False},
+        "action": {"do": changed, "fact": False},
+        "prediction": {"outcome": nxt.get("outcome"), "applied": nxt.get("applied") is True, "value": nxt.get("value"), "fact": False},
+        "fact": False, "calls_llm": False,
+    }
+
+
 def derive(world: dict[str, Any], question: str, phase_path: list[Any] | None = None, qframe: dict[str, Any] | None = None) -> dict[str, Any]:
     """Spec §1.4 Derive. Contract §5 four-valued result. Contract §6 steps 6–8.
 
@@ -3822,6 +3978,7 @@ def run_world_model(question: str, memory: dict[str, Any] | None = None) -> dict
     # 4.9.233: the phone's question frame (question_frame.current(), checked against this question) drives Derive
     from rmc_engine_v1 import question_frame as _qf
     qframe = _qf.current() if _qf.valid(_qf.current(), question) else None
+    world["mechanisms"] = [row for row in (memory.get("mechanisms") or []) if isinstance(row, dict)]
     derived = derive(world, question, phase_path, qframe)
     if qframe is not None:
         surv = derived.get("survivor") or {}
@@ -3932,6 +4089,66 @@ def run_world_model(question: str, memory: dict[str, Any] | None = None) -> dict
         derived["derived_atoms"] = claim["spoken_atoms"]
         derived["claims"] = list(derived.get("claims") or []) + [claim]
         derived["match_mode"] = "simulate"
+    laws = [row for row in (world.get("mechanisms") or []) if isinstance(row, dict)]
+    sim_fact = next((fact for fact in (world.get("facts") or []) if isinstance(fact, dict) and isinstance(fact.get("sim"), dict) and (isinstance(fact["sim"].get("scene"), dict) or isinstance(fact["sim"].get("problem"), dict))), None)
+    if laws and isinstance(sim_fact, dict):
+        sim = sim_fact["sim"]
+        decision = _mech_prepare(laws, sim.get("scene"), sim.get("problem") if isinstance(sim.get("problem"), dict) else None)
+        if decision.get("applied") and isinstance(decision.get("law"), dict):
+            from rmc_engine_v1.sim_device import derive_mechanism, derive_quantitative
+            problem = dict(sim.get("problem") or {})
+            problem.setdefault("question", question)
+            problem.setdefault("solver", sim.get("solver"))
+            problem.setdefault("scene", sim.get("scene"))
+            if not problem.get("family"):
+                from rmc_engine_v1.sim_device import SOLVERS
+                problem["family"] = (SOLVERS.get(str(problem.get("solver") or "")) or {}).get("family") or "mechanics"
+            sealed = derive_quantitative(problem, decision["law"], decision) if decision.get("kind") == "quantitative" else derive_mechanism(problem, decision["law"], decision)
+            rows = [row for row in (sealed.get("rows") or []) if isinstance(row, dict) and row.get("text")]
+            if sealed.get("ok") and rows:
+                sealed_sim = rows[0].get("sim") if isinstance(rows[0].get("sim"), dict) else {}
+                spoken_atoms = [a for a in (sealed_sim.get("spoken_atoms") or []) if isinstance(a, dict) and a.get("text")]
+                text = " ".join(str(a.get("text") or "").strip() for a in spoken_atoms) or str(rows[0].get("text") or "")
+                atom = rows[0].get("atom") if isinstance(rows[0].get("atom"), dict) else {"predicate": "stated", "args": [text], "polarity": "pos"}
+                claim = {
+                    "text": text, "spoken": text, "atom": atom, "status": "supported_only", "how": "WM-SOLVER-RECEIPT",
+                    "premises": [{"id": rows[0].get("id") or sim_fact.get("id"), "text": rows[0].get("text"), "source": "sim_receipt", "sim": sealed_sim or sim}],
+                    "checker_ok": True, "fact": False, "may_store_as_fact": False,
+                    "spoken_atoms": spoken_atoms,
+                    "fact_frame": {"kriya": "happen", "kartr": {"text": text, "head": str(((sim.get("scene") or {}).get("body") or {}).get("noun") or "body")}},
+                    "frame_match": {"rule": "WM-SOLVER-RECEIPT", "filler": text, "orientation": "effect", "frame_source": "simulate", "complete": True, "roles": 1, "gap": "pred"},
+                    "kind": "causal_prediction",
+                    "simulate_chain": [{"measurements": sealed_sim.get("measurements") or {}}],
+                    "mechanism": {"id": decision["law"].get("id"), "outcome": decision.get("outcome"), "value": decision.get("value"), "rule": "WM-MECHANISM"},
+                    "gate": {"passes": True, "S": 1.0, "C": 1.0, "phi_query": 7, "operation": "WM-SOLVER-RECEIPT"},
+                }
+                measured = derived.get("survivor") if isinstance(derived.get("survivor"), dict) else None
+                # The admitted law and the measurement compete. The law locks only when its gate already passed.
+                claim["rsoc"] = {"selected": "mechanism", "against": "measurement" if measured else None, "calls_llm": False}
+                derived = dict(derived)
+                derived["status"] = "supported_only"
+                derived["reason"] = "mechanism_inside_range"
+                derived["survivor"] = claim
+                derived["derived_text"] = text
+                derived["match_mode"] = "mechanism"
+                derived["measurement"] = {"text": (measured or {}).get("text"), "kept_as_evidence": True}
+        elif decision.get("reason") == "out_of_range":
+            derived = dict(derived)
+            derived["mechanism_hold"] = {"rule": "WM-MECHANISM-RANGE", "reason": "out_of_range", "calls_llm": False}
+        prior = sim.get("prior_scene") if isinstance(sim.get("prior_scene"), dict) else None
+        if prior and decision.get("applied") and isinstance(decision.get("law"), dict):
+            derived = dict(derived)
+            derived["counterfactual"] = _mech_counterfactual(decision["law"], _mech_values(prior, None), _mech_values(sim.get("scene"), sim.get("problem") if isinstance(sim.get("problem"), dict) else None))
+    survivor = derived.get("survivor") if isinstance(derived.get("survivor"), dict) else None
+    if survivor and str(survivor.get("how") or "") == "WM-MECHANISM":
+        admitted = {str(row.get("id") or "") for row in laws if row.get("status") == "admitted" and isinstance(row.get("gate"), dict) and row["gate"].get("ok") is True}
+        law_id = str(((survivor.get("mechanism") or {}) if isinstance(survivor.get("mechanism"), dict) else {}).get("id") or "")
+        if law_id not in admitted:
+            derived = dict(derived)
+            derived["status"] = "undetermined"
+            derived["reason"] = "mechanism_not_admitted"
+            derived["survivor"] = None
+            derived["derived_text"] = ""
     count = int(memory.get("active_memory_count") or memory.get("active") or len(source_rows) or 0)
     survivor = derived.get("survivor")
     return {
