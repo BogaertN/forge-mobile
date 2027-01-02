@@ -813,7 +813,7 @@
     const asImperative = (words0) => {
       const lowered = words0.map((w, i) => i === 0 ? w.toLowerCase() : w);
       const imps = ['you ' + join(lowered)]; if (lowered.length > 2) imps.push('you ' + join([lowered[0], 'that'].concat(lowered.slice(1))));
-      for (const s of imps) { const pi = parse(forge, s);
+      for (const s of imps) { const pi = parseOpen(forge, s);
         if (pi && pi.clause) { Object.assign(f, roles(pi.clause, forge)); f.parsed = true; f.mood = 'imperative'; f.speech_act = 'command'; f.declarative = s; f.parses = pi.parses; f.rule = 'QF-IMP'; return f; } }
       return null;
     };

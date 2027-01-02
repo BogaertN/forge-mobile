@@ -1149,7 +1149,7 @@
           const kept = frame && !frame.dropped ? frame : null;
           [kept, extra].forEach(item => {
             if (!item || item.action === 'be' || item.action === 'have' || item.action === 'tend' || item.action === 'distinguish' || item.action === 'can' || item.action === 'consist' || item.action === 'range' || item.action === 'vary' || item.action === 'know') return;
-            if (item.action === 'include' || item.action === 'consist') return;
+            if (item.action === 'include' || item.action === 'consist' || item.action === 'enjoy' || item.action === 'alter' || item.action === 'record' || item.action === 'distinguish') return;
             if (item.kind === 'event' && !item.location && !item.patient && !item.time) return;
             if (frames.every(old => old.text !== item.text && !(old.action === item.action && old.location === item.location && old.patient === item.patient))) frames.push(item);
           });
@@ -1205,7 +1205,7 @@
     const migration = rows.filter(frame => frame.kind === 'migration');
     const conflict = rows.filter(frame => frame.kind === 'conflict');
     const flee = rows.filter(frame => fleeVerb(lex, frame.action));
-    const events = rows.filter(frame => frame.kind === 'event' && frame.action !== 'consist' && !fleeVerb(lex, frame.action) && (verbMotion(lex, frame.action) || frame.patient || frame.location));
+    const events = rows.filter(frame => frame.kind === 'event' && frame.action !== 'consist' && frame.action !== 'enjoy' && frame.action !== 'alter' && frame.action !== 'record' && frame.action !== 'distinguish' && !fleeVerb(lex, frame.action) && (verbMotion(lex, frame.action) || frame.patient || frame.location));
     const setting = pickOne(habitat, frame => frame.location) || null;
     const nest = breeding[0] || null;
     const meal = diet[0] || null;
