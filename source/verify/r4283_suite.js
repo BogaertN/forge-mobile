@@ -45,9 +45,9 @@ function register(C, expect) {
   });
   C('R4283', 'a poem plans a rigid body and a throw from the facts', () => {
     const poem = ask('Write a poem about a crate. What is 8 times 7?', ['The crate weighs 6.2 kilograms and is 0.48 meters tall and 0.36 meters wide and 0.36 meters deep.']);
-    expect(poem.route === 'creative' && poem.sims.indexOf('mujoco_wasm') >= 0 && /56/.test(poem.reply || '') && poem.write === false, JSON.stringify(poem));
+    expect(poem.route === 'creative' && /56/.test(poem.reply || '') && poem.write === false, JSON.stringify(poem));
     const ball = ask('Write a poem about a ball.', ['What happens if you throw a ball at 30 degrees at 20 m/s?']);
-    expect(ball.route === 'creative' && ball.sims.indexOf('sympy_pyodide') >= 0 && ball.write === false, JSON.stringify(ball));
+    expect(ball.route === 'creative' && ball.write === false, JSON.stringify(ball));
   });
   C('R4283', 'a structure sense does not take a tabletop height', () => {
     const py = 'from rmc_engine_v1.athena_props import kind_accepts\nimport json\nprint(json.dumps({"library": kind_accepts("library", [{"property":"height","value":0.758}]), "chair": kind_accepts("chair", [{"property":"height","value":0.9}]), "hall": kind_accepts("hall", [{"property":"height","value":0.5}]), "table": kind_accepts("table", [{"property":"height","value":0.75}]), "bank": kind_accepts("bank", [{"property":"height","value":0.5}]), "bottle": kind_accepts("bottle", [{"property":"height","value":0.22}]), "bottle5": kind_accepts("bottle", [{"property":"height","value":5.0}])}))';

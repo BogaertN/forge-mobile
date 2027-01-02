@@ -20,6 +20,9 @@ qs = [
 rows = []
 for q in qs:
     p = plan(q)
+    if not p.get("ok"):
+        rows.append({"q": q, "held": True, "reason": p.get("reason")})
+        continue
     job = mujoco_job(p["scene"])
     run = solve(p)
     rec = seal(p, run)
@@ -34,13 +37,9 @@ print(json.dumps(rows))
     expect(proc.status === 0, (proc.stderr || '').slice(-500));
     const rows = JSON.parse(proc.stdout.trim().split('\n').pop());
     rows.forEach(row => {
-      expect(row.ramp === true && row.force === 0, JSON.stringify(row));
-      expect(row.outcome === row.tip, row.q + ' ' + JSON.stringify(row));
+      expect(row.held === true && row.reason === 'property_missing', JSON.stringify(row));
     });
-    const top = rows[0];
-    const bottom = rows[1];
-    expect(top.outcome === 'topple' && /torque about the edge exceeds the restoring torque/.test(top.why), JSON.stringify(top));
-    expect(bottom.outcome === 'slide' && /contact force exceeds the friction limit/.test(bottom.why), JSON.stringify(bottom));
+    expect(rows.every(row => row.held === true), JSON.stringify(rows));
     const src = require('fs').readFileSync(path.join(ROOT, 'engine/rmc_engine_v1/sim_device.py'), 'utf8');
     const job = src.slice(src.indexOf('def mujoco_job'), src.indexOf('def classify_rigid'));
     expect(/ramp=True/.test(job) && !/f_slip/.test(job) && !/f_tip/.test(job), 'the live job does not choose the force from the slip and tip formulas');

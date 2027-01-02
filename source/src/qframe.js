@@ -819,8 +819,10 @@
       for (let i = 0; i < lw.length; i++) {
         const w = lw[i];
         if (!w || has(w, 'WH') || has(w, 'COP') || has(w, 'AUX') || has(w, 'MOD') || has(w, 'DET') || has(w, 'PREP') || has(w, 'PRON')) continue;
+        if (w === 'my' || w === 'your' || w === 'his' || w === 'her' || w === 'its' || w === 'our' || w === 'their' || w === 'that' || w === 'this' || w === 'those' || w === 'these') continue;
         if (sensesOf(forge, w).length) continue;
         const shown = String(ws[i] || w).replace(/[?!.]+$/g, '');
+        if (shown && shown.split('').some(ch => ch >= '0' && ch <= '9')) continue;
         if (unknown.indexOf(shown) < 0) unknown.push(shown);
       }
       if (unknown.length) f.unknown_names = unknown;

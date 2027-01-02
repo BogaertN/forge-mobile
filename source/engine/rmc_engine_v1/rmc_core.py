@@ -877,6 +877,8 @@ def _run_once(payload: dict[str, Any] | None = None) -> dict[str, Any]:
             slot = str(hold.get("missing") or "measured property")
             if hold.get("reason") == "unknown_body" and slot in ("shape", "karma", ""):
                 slot = "shape, dimensions, and mass"
+            if hold.get("reason") == "unknown_body" and slot == "radius":
+                slot = "radius and gravitational parameter"
             if hold.get("reason") == "unknown_substance":
                 slot = "formula and structure"
             if hold.get("reason") == "unknown_fluid":
@@ -897,7 +899,7 @@ def _run_once(payload: dict[str, Any] | None = None) -> dict[str, Any]:
             from rmc_engine_v1 import question_frame as _qf_unknown
             frame = _qf_unknown.current() if isinstance(_qf_unknown.current(), dict) else {}
             names = [str(n).strip() for n in (frame.get("unknown_names") or []) if str(n).strip()]
-            if names:
+            if names and str(frame.get("wh") or "") in ("what", "who"):
                 name = names[0]
                 reply = ("Who is " if str(frame.get("wh") or "") == "who" else "What is ") + name + "?"
                 answer_path = "ask"

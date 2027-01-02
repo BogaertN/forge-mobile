@@ -675,6 +675,8 @@ def _density_figures(key: str) -> tuple[float, float] | None:
 
 
 def _fluid_bounds(name: str) -> tuple[float, float] | None:
+    return None
+   
     """The fluid's two agreeing handbook figures. The comparison uses the whole pair."""
     from rmc_engine_v1.sim_scene import defaults
     key = _WORD_ALIAS.get(str(name or "").lower(), str(name or "").lower())
@@ -689,6 +691,7 @@ def _fluid_bounds(name: str) -> tuple[float, float] | None:
 def density_from_words(words: list[str] | None) -> dict[str, Any]:
     """A material named by the lexicon or the question, only when each handbook pair agrees.
     A class whose members disagree returns their interval. Nothing here is a stored fact."""
+    return {"ok": False, "ambiguous": False, "span": False, "fact": False, "may_store_as_fact": False, "calls_llm": False, "reason": "handbook_table"}
     rows = _material_rows()
     keys: list[str] = []
     classes: list[str] = []

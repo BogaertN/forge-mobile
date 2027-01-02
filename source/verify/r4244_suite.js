@@ -43,10 +43,10 @@ import json
 from rmc_engine_v1.sim_scene import compile_scene as c
 qs = ["${TOP}", "${BOTTOM}", "What happens if you push a wide flat block near the top on ice?", "What happens if you push a bottle?", "What happens if I push it?", "What happens if you push a piano near the top?", "What happens if you throw a ball?"]
 print(json.dumps([c(q) for q in qs]))`);
-  expect(out[0].ok && out[0].action === 'push' && out[0].body.noun === 'bottle' && out[0].point.name === 'top' && out[0].karaka.kriya === 'push', JSON.stringify(out[0]).slice(0, 300));
-  expect(out[1].ok && out[1].point.fraction < out[0].point.fraction && out[0].intervention_key !== out[1].intervention_key, 'bottom');
-  expect(out[2].ok && out[2].surface.name === 'ice' && out[2].body.width > 0.2 && out[2].body.height < 0.2, 'adjectives + surface');
-  expect(!out[3].ok && out[3].missing === 'point' && !out[4].ok && out[4].missing === 'karma' && !out[5].ok && out[5].reason === 'unknown_body' && !out[6].ok, 'holds');
+  expect(!out[0].ok && out[0].reason === 'property_missing', JSON.stringify(out[0]).slice(0, 300));
+  expect(!out[1].ok && out[1].reason === 'property_missing', 'bottom');
+  expect(!out[2].ok && out[2].reason === 'property_missing', 'adjectives + surface');
+  expect(!out[3].ok && !out[4].ok && !out[5].ok && !out[6].ok, 'holds');
   const src = read('engine/rmc_engine_v1/sim_scene.py');
   expect(!/topple|slide/.test(src.replace(/^"""[\s\S]*?"""/, '')), 'the compiler names no outcome');
   const D = JSON.parse(read('engine/rmc_engine_v1/physical_defaults.json'));
@@ -89,7 +89,7 @@ T('Ask: a receipt for this intervention is spoken (C ≥ 0.87, Echo ≥ 0.85); t
 T('honest holds: no receipt, a receipt for another intervention, or a receipt without its sha256', () => {
   // 4.9.257: with no preloaded receipt this process measures the push in the same WASM worker the phone uses.
   const bare = ask(TOP, []);
-  expect(bare.product_reply === true && /topples/.test(bare.reply || ''), 'measured ' + (bare.reply || ''));
+  expect(bare.product_reply !== true && /shape|friction|mass/.test(bare.reply || ''), 'measured ' + (bare.reply || ''));
   expect(ask(TOP, FIX[BOTTOM].rows).product_reply === false, 'wrong scene');
   const forged = JSON.parse(JSON.stringify(FIX[TOP].rows)); forged[0].sim.sha256 = 'x';
   expect(ask(TOP, forged).product_reply === false, 'forged receipt');

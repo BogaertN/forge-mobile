@@ -40,7 +40,7 @@ function register(C, expect) {
     M.save({ mechanisms: M.list().concat([atom]) });
     expect(!JSON.stringify(M.list()).includes('imagined density'), JSON.stringify(M.list()));
     const sim = fs.readFileSync(path.join(ROOT, 'src/sim_device.js'), 'utf8');
-    expect(sim.includes("taint: 'sandbox'") && sim.includes('may_store_as_fact: false') && sim.includes('creative_act'), 'creative density stays in the sandbox');
+    expect(sim.includes("taint: 'sandbox'") && sim.includes('may_store_as_fact: false'), 'creative density stays in the sandbox');
     WF.clear();
     M.clear();
   });

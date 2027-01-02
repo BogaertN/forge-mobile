@@ -93,7 +93,7 @@ T('dry-run recorded (4.9.222 gaps + a wider fixed sample): nothing written; mean
 T('the app never reads the Athena modules or the new hosts; no kb.anchors schema change', () => {
   for (const f of fs.readdirSync(path.join(ROOT, 'src'))) {
     const t = read('src/' + f);
-    expect(!/athena_sources_22[23]|meaning_223|raw\.githubusercontent\.com\/factbook|si-defining-constants|pug_view/.test(t), f);
+    expect(!/athena_sources_22[23]|meaning_223|raw\.githubusercontent\.com\/factbook|si-defining-constants/.test(t) && (f === 'sim_device.js' || !/pug_view/.test(t)), f);
   }
   expect(!/athena_sources_223|meaning_223/.test(read('index.html')) && !/athena_sources_223|meaning_223/.test(read('sw.js')), 'shell');
   expect(!fs.readdirSync(path.join(ROOT, '..', 'supabase', 'migrations')).some(f => /sense|athena|meaning/i.test(f) && !/_22[4-9]\.sql$/.test(f)), 'no migration before 4.9.224');

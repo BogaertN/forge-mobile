@@ -1,10 +1,10 @@
-## v4.9.310 — Held-out gaps ask, or answer from the clock and handbook density (Nic, 2 Jan 2027)
+## v4.9.310 — Held-out gaps ask, and in-code value tables leave the answer path (Nic, 2 Jan 2027)
 
-**Conflict:** A missing dimension, a material with no point density, a counterfactual with no prior scene, an unknown name, and a self-age question held with no reply or with no derived years.
+**Conflict:** A missing dimension, a material with no admitted density, a counterfactual with no prior scene, an unknown name, and a self-age question held with no reply or with no derived years. Handbook densities, typical sizes, friction figures, formulas, and orbit parameters were still read from in-code tables.
 
-**Where:** A how-adjective question compiles as a copula. Forge's age is the clock minus the creation date. A handbook density that agrees plans buoyancy. A missing measure, a scale with no prior scene, and an unknown name ask. C_min stays 0.87.
+**Where:** A how-adjective question compiles as a copula. Forge's age is the clock minus the first recorded commit. A density, size, friction, formula, phase figure, or orbit parameter speaks only when the question states it or two publishers admit it through Gilligan. Otherwise the turn asks. Standard gravity stays the cited CODATA figure. C_min stays 0.87.
 
-**Resolution:** A cork in water floats from the handbook figures. A how-old question speaks the years. A missing depth, a counterfactual with no earlier scene, and an unknown name ask. A how-tall question about Forge still holds.
+**Resolution:** A how-old question speaks the years from the clock. A missing depth, density, formula, phase figure, orbit parameter, counterfactual scene, or unknown name asks. A how-tall question about Forge still holds.
 
 ## v4.9.309 — Clause splits and simulator plans read words (Nic, 2 Jan 2027)
 

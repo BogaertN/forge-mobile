@@ -28,7 +28,7 @@ for target in (10, 40, 90, 150):
   for boil in (70, 100, 130):
     jobs.append({"solver":"thermal_ondevice","family":"physics","substance":"sample","target_c":target,"boil_c":boil,"melt_c":-20,"room_c":20,"c":4000,"question":"heat"})
 for alt in (150000, 300000, 600000, 900000):
-  jobs.append({"solver":"astronomy_ondevice","family":"astronomy","body":"earth","altitude_m":alt,"question":"orbit"})
+  jobs.append({"solver":"astronomy_ondevice","family":"astronomy","body":"earth","altitude_m":alt,"question":"orbit","body_facts":{"gm":3.986004418e14,"radius":6371000.0}})
 for k, t in ((0.05, 4), (0.2, 8), (0.8, 3), (1.2, 12)):
   jobs.append({"solver":"chemistry_kinetics","family":"chemistry","k":k,"c0":1.0,"t":t,"order":1,"question":"kin"})
 for reactants, products in ((["H2","O2"],["H2O"]), (["C","O2"],["CO2"]), (["N2","H2"],["NH3"])):

@@ -60,14 +60,7 @@ def _props_body(noun: str, props: dict[str, Any], D: dict[str, Any]) -> tuple[di
     """Stated or remembered quantities, then Athena's agreed averages, then the small reference set.
     A number that was not stated and not agreed is not filled in."""
     given = {k: props.get(k) for k in ("shape", "height", "width", "depth", "radius", "mass") if props.get(k) not in (None, "")}
-    if noun in D["bodies"] and not given:
-        return dict(D["bodies"][noun]), "physical_defaults"
-    if noun in D["bodies"] and given:
-        base = dict(D["bodies"][noun])
-        base.update(given)
-        if base.get("shape") == "box" and base.get("depth") in (None, ""):
-            return None, "depth"
-        return base, "stated" if not props.get("average") else "average"
+    # A typical size in physical_defaults.bodies is not a measured fact. Missing measures stay missing.
     shape = props.get("shape")
     if shape not in ("box", "cylinder", "sphere"):
         if props.get("radius") and not props.get("height"):
@@ -130,7 +123,7 @@ def scene_from_reading(reading: dict[str, Any]) -> dict[str, Any]:
         return _hold("not_what_happens_if", "intervention", q)
     verb = str(reading.get("verb") or kind)
     body_noun = str(reading.get("patient") or "")
-    adjs = [a for a in (reading.get("adjectives") or []) if a in defaults()["adjectives"]]
+    adjs = [a for a in (reading.get("adjectives") or [])]
     D = defaults()
     props = dict(reading.get("props") or {}) if isinstance(reading.get("props"), dict) else {}
     provenance = dict(props.pop("_provenance", {}) or {})
@@ -147,14 +140,6 @@ def scene_from_reading(reading: dict[str, Any]) -> dict[str, Any]:
     defaulted = [] if props else ["shape", "dimensions", "mass"]
     if props:
         defaulted = [k for k in ("shape", "dimensions", "mass") if k == "mass" and "mass" not in props or k == "shape" and "shape" not in props]
-    for a in adjs:
-        for k, f in D["adjectives"][a].items():
-            if k == "width" and base["shape"] == "cylinder":
-                base["radius"] = base["radius"] * f
-            elif k == "width" and base["shape"] == "sphere":
-                base["radius"] = base["radius"] * f
-            elif k in base:
-                base[k] = base[k] * f
     part = reading.get("part") if isinstance(reading.get("part"), dict) else {}
     # stated measures on the frame override a default, never a silent guess
     from rmc_engine_v1.sim_karaka import measures as frame_measures
@@ -177,12 +162,10 @@ def scene_from_reading(reading: dict[str, Any]) -> dict[str, Any]:
                 break
         if hit is None:
             return _hold("unknown_surface", "adhikarana", q, surface=surface)
-        surface, mu, mu_src = hit, D["surfaces"][hit], "physical_defaults.surfaces"
-    else:
-        surface = D["default_surface"]
-        mu = D["surfaces"][surface]
-    if props.get("mu") is not None:
-        mu, mu_src = float(props["mu"]), "athena_or_memory"
+        surface = hit
+    if props.get("mu") is None:
+        return _hold("property_missing", "friction", q, body=body_noun, surface=surface)
+    mu, mu_src = float(props["mu"]), "athena_or_memory"
     body = {"noun": body_noun, "adjectives": adjs, **base}
     if props.get("average"):
         body["average"] = True
@@ -210,12 +193,14 @@ def scene_from_reading(reading: dict[str, Any]) -> dict[str, Any]:
                 return _hold("application_point_missing", "point", q, body=body, surface=scene["surface"], gravity=scene["gravity"], action="push", slope_deg=scene.get("slope_deg"))
             scene["point"] = {"name": point_name, "fraction": D["points"][point_name], "source": "physical_defaults.points"}
         scene["push"] = dict(D["push"])
-        scene["push_reference_mu"] = D["surfaces"][D["default_surface"]]
+        scene["push_reference_mu"] = mu
     elif kind == "drop":
         from rmc_engine_v1.sim_karaka import _qty, _UNIT_M
         h = _qty(part, _UNIT_M)
-        scene["drop_height"] = h if h is not None else 1.0
-        scene["drop_height_source"] = "stated" if h is not None else "default_1m"
+        if h is None:
+            return _hold("property_missing", "height", q, body=body)
+        scene["drop_height"] = h
+        scene["drop_height_source"] = "stated"
     elif kind == "throw":
         ang = spd = None
         for m in frame_measures(part):
