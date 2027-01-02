@@ -85,7 +85,7 @@
     const kept = [];
     for (let i = 0; i < keep.length; i++) {
       const next = String(keep[i + 1] || '').toLowerCase();
-      if (String(keep[i]).toLowerCase() === 'and' && ['near', 'on', 'at', 'across', 'along', 'onto', 'in'].indexOf(next) >= 0) continue;
+      if (String(keep[i]).toLowerCase() === 'and' && (next === 'and' || ['near', 'on', 'at', 'across', 'along', 'onto', 'in'].indexOf(next) >= 0)) continue;
       kept.push(keep[i]);
     }
     return { text: kept.join(' ').replace(/\s+/g, ' ').trim(), stated };
@@ -1141,7 +1141,10 @@
       const kind = heads.join(' ');
       if (kind && kind !== headWord) push(say({ subj: subj, verb: be, pred: { type: 'np', np: { det: 'a', head: heads, surface: heads } } }));
       (best.node.adjs || []).forEach(w => {
-        if (typeof w !== 'string' || has(w, 'n')) return;
+        if (typeof w !== 'string') return;
+        const stem = ingStem(w);
+        if (stem && stem !== 'consist' && stem !== 'have' && stem !== 'use' && stem !== 'include' && stem !== 'be') { push(say({ subj: subj, verb: { lemma: stem, tense: 'present', pol: 'pos', mod: 'asserted' }, roles: {} })); return; }
+        if (has(w, 'n')) return;
         if (has(w, 'a') || has(w, 's')) push(say({ subj: subj, verb: be, pred: { type: 'adj', words: [w] } }));
       });
       if (best.node.of && Array.isArray(best.node.of.head)) push(say({ subj: subj, verb: be, pred: { type: 'pp', prep: 'of', np: best.node.of } }));
