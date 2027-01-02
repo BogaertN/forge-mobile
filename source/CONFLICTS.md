@@ -1,3 +1,13 @@
+## v4.9.299 — Follow a gathered species alias into fuller event frames (Nic, 27 Nov 2026)
+
+**Conflict:** Some creative gathers stopped at a short genus page, so the scene fell back to a gloss.
+
+**Where:** If a gathered sentence says the topic refers specifically to a named species, that article is read too. Found-in, diet, and ground-nesting sentences become frames. A first scene keeps three grounded events, and the continuation takes the next one.
+
+**Resolution:** C_min 0.87, Echo 0.85 to speak and 0.97 to write, drift 0.35 with a hard stop at 0.80. No model.
+
+Proof: `verify/r4306_suite.js`.
+
 ## v4.9.298 — Creative scenes from multi-source event frames (Nic, 27 Nov 2026)
 
 **Conflict:** A creative gather kept a gloss and a short introduction, so a story stayed a few lines.
