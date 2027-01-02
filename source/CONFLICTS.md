@@ -1,3 +1,13 @@
+## v4.9.300 — Story setting, noun phrase, valency, and causal arc (Nic, 27 Nov 2026)
+
+**Conflict:** A creative scene used a one-off place as the setting, dropped the source number, and realized a purpose clause with the wrong verb.
+
+**Where:** The setting prefers a habitat class. A named place stays only on a range frame. Diet keeps the source noun phrase. A purpose infinitive keeps its own adjuncts, and a verb that does not license that complement is not spoken. The scene is ordered as setting, chain, turn, and ending, with because only when those frames connect. What happens next takes the next unused grounded frame.
+
+**Resolution:** C_min 0.87, Echo 0.85 to speak and 0.97 to write, drift 0.35 with a hard stop at 0.80. No model.
+
+Proof: `verify/r4307_suite.js`.
+
 ## v4.9.299 — Follow a gathered species alias into fuller event frames (Nic, 27 Nov 2026)
 
 **Conflict:** Some creative gathers stopped at a short genus page, so the scene fell back to a gloss.

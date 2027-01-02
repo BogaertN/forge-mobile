@@ -1,4 +1,4 @@
-/* 4.9.299: a continuation keeps the last story topic, and a story sim is asked with that turn's memory. */
+/* 4.9.300: a continuation keeps the last story topic, and a story sim is asked with that turn's memory. */
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');

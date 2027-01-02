@@ -730,16 +730,30 @@
     const text = String(sentence || '').toLowerCase();
     if (!want || !text) return false;
     if (text.indexOf(want) >= 0) return true;
-    return /^(they|it|its|these|those|their|some|many|most)\b/.test(text);
+    const head = want.split(/\s+/).pop();
+    if (head && head !== want && text.indexOf(head) >= 0) return true;
+    return /^(they|it|its|this|these|those|their|some|many|most)\b/.test(text);
   }
   function rewriteTopic(topic, sentence) {
     const label = String(topic || '');
     const text = String(sentence || '').trim();
     if (/^(they|these|those)\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + 's' + text.slice(text.indexOf(' '));
+    if (/^this\b/i.test(text)) {
+      const rest = text.slice(4).trim();
+      if (rest.toLowerCase().indexOf(label.toLowerCase()) === 0) return rest.charAt(0).toUpperCase() + rest.slice(1);
+      return label.charAt(0).toUpperCase() + label.slice(1) + ' ' + rest;
+    }
     if (/^it\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(2);
     if (/^their\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(5);
     if (/^its\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(3);
     return text;
+  }
+  function disambiguationTarget(topic, page) {
+    const name = String(topic || '').toLowerCase();
+    const links = ((page && page.links) || []).map(row => String(row && row.title || '')).filter(title => title && title.indexOf(':') < 0 && title.toLowerCase() !== name && title.toLowerCase().indexOf(name) >= 0);
+    const lines = String(page && page.extract || '').split(/\n+/);
+    const common = links.find(title => lines.some(line => line.indexOf(title) >= 0 && line.toLowerCase().indexOf('common') >= 0));
+    return common || links[0] || '';
   }
   function sectionWanted(title) {
     return /distribution|habitat|migration|movement|behaviour|behavior|feeding|diet|breeding|ecology|reproduction|range|nest|biology/.test(String(title || '').toLowerCase());
@@ -747,7 +761,7 @@
   async function topicSentences(topic, follow) {
     const title = String(topic || '');
     if (!title) return [];
-    const url = 'https://en.wikipedia.org/w/api.php?action=query&prop=extracts|pageprops&ppprop=disambiguation&explaintext=1&redirects=1&format=json&origin=*&titles=' + encodeURIComponent(title.charAt(0).toUpperCase() + title.slice(1));
+    const url = 'https://en.wikipedia.org/w/api.php?action=query&prop=extracts|pageprops|links&ppprop=disambiguation&pllimit=40&explaintext=1&redirects=1&format=json&origin=*&titles=' + encodeURIComponent(title.charAt(0).toUpperCase() + title.slice(1));
     try {
       const data = JSON.parse(await fetchText(url));
       const pages = data && data.query && data.query.pages || {};
@@ -771,7 +785,7 @@
           const raw = parts[p].trim();
           if (raw.length < 24) continue;
           if (!aboutTopic(title, raw) && section === 'lead') continue;
-          if (!aboutTopic(title, raw) && !/^(they|it|these|those|some|many|most)\b/i.test(raw)) continue;
+          if (!aboutTopic(title, raw) && !/^(they|it|this|these|those|some|many|most)\b/i.test(raw)) continue;
           const spoken = rewriteTopic(title, raw);
           if (kept.indexOf(spoken) < 0) kept.push(spoken);
         }
@@ -779,14 +793,17 @@
       let alias = '';
       const redirected = redirects.find(row => row && row.to && String(row.to).toLowerCase() !== title.toLowerCase());
       if (redirected) alias = String(redirected.to);
+      if (!alias && page.pageprops && Object.prototype.hasOwnProperty.call(page.pageprops, 'disambiguation')) alias = disambiguationTarget(title, page);
       if (!alias && root.KDreamBranch && KDreamBranch.aliasOf) alias = KDreamBranch.aliasOf(title, kept, root.forge);
       if (!alias) alias = await wikidataAlias(title);
       if (!follow && alias && alias.toLowerCase() !== title.toLowerCase()) {
         const more = await topicSentences(alias, true);
+        const followed = [];
         more.forEach(text => {
           const spoken = renamePhrase(text, alias, title);
-          if (kept.indexOf(spoken) < 0) kept.push(spoken);
+          if (spoken && followed.indexOf(spoken) < 0 && kept.indexOf(spoken) < 0) followed.push(spoken);
         });
+        return followed.concat(kept).slice(0, 24);
       }
       return kept.slice(0, 24);
     } catch (e) { return []; }

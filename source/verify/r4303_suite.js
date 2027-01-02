@@ -1,4 +1,4 @@
-/* 4.9.299: a story is a scored sandbox branch, and an imagined density stays tainted. */
+/* 4.9.300: a story is a scored sandbox branch, and an imagined density stays tainted. */
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
