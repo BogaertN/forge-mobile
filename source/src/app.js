@@ -492,6 +492,13 @@ async function say(text) { if (lexState.core === 'loading') { queue.push(text); 
      * causal facts as before. */
     /* 4.9.245: the simulators run on this phone first (KSimDevice: Pyodide SymPy/SciPy/Biopython/astropy and WASM
      * MuJoCo/RDKit/ngspice). Heavy CFD / Hartree-Fock asks go to the Home PC Simulator if one is set, else they hold. */
+    const whenText = window.KSimDevice && KSimDevice.sceneWhen ? KSimDevice.sceneWhen(qtext) : '';
+    if (whenText) {
+      stats.held++;
+      askCard('sim', esc(whenText), 'scene-when');
+      refreshChrome();
+      return { ok: true, held: true, reply: whenText, product_reply: false, scene_when: true, calls_llm: false };
+    }
     const simReceipt = window.KSimDevice ? await KSimDevice.simulate(qtext, memory, simSpecific, simSupplement) : await simulateViaRouter(qtext);
     if (simReceipt && simReceipt.asked) qtext = simReceipt.asked;
     if (simReceipt && simReceipt.status === 'ask' && simReceipt.ask && window.KSenses) {

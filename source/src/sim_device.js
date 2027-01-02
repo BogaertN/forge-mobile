@@ -7,10 +7,33 @@
  * hold and say so. No Google Cloud, no third-party backend. No model. */
 (function (root) {
   'use strict';
-  const LS_ROUTER = 'forge.sim_router', LS_ASSETS = 'forge.sim_assets';
+  const LS_ROUTER = 'forge.sim_router', LS_ASSETS = 'forge.sim_assets', LS_SCENE = 'forge.scene.v1';
   const GATE = /^\s*what\s+(?:will\s+)?happens?\s+(?:if|when)\s+|\b(?:molecular|molar)\s+(?:weight|mass|formula|structure)\s+of\b|\b(?:cfd|navier[- ]stokes|air ?flow|wind tunnel|hartree[- ]fock|density functional|ab initio)\b/i;
   let pyc = null, ww = null, wn = 0; const wpend = new Map();
   let lastScene = null;
+  function readScene() {
+    if (lastScene && lastScene.scene) return lastScene;
+    try {
+      const raw = root.localStorage && root.localStorage.getItem(LS_SCENE);
+      const row = raw ? JSON.parse(raw) : null;
+      if (row && row.scene && row.measured_at) { lastScene = row; return lastScene; }
+    } catch (e) { /* a missing store leaves the scene unremembered */ }
+    return null;
+  }
+  function writeScene(question, scene) {
+    lastScene = { question: String(question || ''), scene: scene, measured_at: new Date().toISOString() };
+    try { if (root.localStorage) root.localStorage.setItem(LS_SCENE, JSON.stringify(lastScene)); } catch (e) { /* the turn still has the scene */ }
+    return lastScene;
+  }
+  function sceneWhen(question) {
+    const words = String(question || '').toLowerCase().split(' ').map(word => word.replace('?', '').replace('.', '').replace(',', '')).filter(Boolean);
+    if (words[0] !== 'when') return '';
+    const row = readScene();
+    const body = row && row.scene && row.scene.body;
+    const noun = String((body && (body.noun || body.phrase)) || '').toLowerCase();
+    if (!noun || words.indexOf(noun) < 0 || !row.measured_at) return '';
+    return 'The ' + noun + ' scene was measured at ' + row.measured_at + '.';
+  }
   const okUrl = u => /^https:\/\/[^\s]+$/.test(u) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(u);
   function get(k) { try { return String(root.localStorage.getItem(k) || '').trim(); } catch (e) { return ''; } }
   function routerBase() { const u = get(LS_ROUTER); return okUrl(u) ? u.replace(/\/+$/, '') : null; }
@@ -312,6 +335,7 @@
     const words = q.toLowerCase().split(' ').map(word => word.replace('?', '').replace('.', '').replace(',', ''));
     const circuitAsk = words.indexOf('current') >= 0 && words.some(word => word === 'volt' || word === 'volts' || word === 'ohm' || word === 'ohms' || word === 'resistor');
     if (!(frame0 && (frame0.rule === 'QF-WHAT-HAPPENS-IF' || frame0.conditional || property || orbit || placed)) && !GATE.test(q) && !circuitAsk) return null;
+    if (!lastScene) readScene();
     const t0 = Date.now();
     let out;
     let refitAfter = false;
@@ -356,7 +380,7 @@
         const again = await pyCall({ op: 'plan', question: question, frame: frame, memory: memoryRows(memory), facts: densityFacts });
         if (again && again.problem) { pl = again; p = again.problem; }
       }
-      if (p && p.ok && p.scene) lastScene = { question: question, scene: p.scene };
+      if (p && p.ok && p.scene) writeScene(question, p.scene);
       /* The measurement runs first. Derive applies an admitted law to that receipt and decides the counterfactual. */
       const decision = null;
       if (out && out.status === 'ask') { /* the follow-up turn owns this question */ }
@@ -1105,6 +1129,6 @@
   async function exploreDrift(report) {
     return pyCall({ op: 'explore_drift', report: report || {}, budget: 8 });
   }
-  root.KSimDevice = { simulate, prepareCreative, gatherCreative, gatherDefinition, research, book, exploreDrift, routerBase, assetsBase, testConnection, holdNote, propertyHold, renderSettings, materialWords, GATE, LS_ROUTER, LS_ASSETS };
+  root.KSimDevice = { simulate, prepareCreative, gatherCreative, gatherDefinition, research, book, exploreDrift, routerBase, assetsBase, testConnection, holdNote, propertyHold, renderSettings, materialWords, sceneWhen, readScene, writeScene, GATE, LS_ROUTER, LS_ASSETS, LS_SCENE };
   if (root.document) { if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', renderSettings); else renderSettings(); }
 })(typeof self !== 'undefined' ? self : this);
