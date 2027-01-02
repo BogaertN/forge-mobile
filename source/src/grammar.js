@@ -299,6 +299,12 @@ function Parser(toks, lex) {
           co.push(R(Object.assign({}, a.node, { members: { det: word(a.i + 1), head: [word(a.i + 2)], surface: [word(a.i + 2)] } }), a.i + 4, a.rules.concat(['NP-KIND-APPOS'])));
         }
       }
+      /* NP-COMMA-APPOS: a comma-wrapped nominal, with an optional adverb, names the same referent
+         ("insects, particularly Diptera,"). The closing comma ends the apposition. */
+      if (cw === ',' && (a.node.head || a.node.propn) && !a.node.conj && !a.node.members && !a.node.pron && !a.node.pron3) {
+        let j = a.i + 1; const adv = at(j, 'ADV').length && !at(j, 'N').length ? word(j) : null; if (adv) j++;
+        for (const b of np(j, true)) if (!b.node.conj && (b.node.head || b.node.propn) && word(b.i) === ',') co.push(R(Object.assign({}, a.node, { members: b.node, apposAdv: adv }), b.i + 1, a.rules.concat(['NP-COMMA-APPOS'], b.rules)));
+      }
       /* NP-ELIDED-HEAD after a comma: "the fifth planet from the Sun, and the largest in the Solar System" */
       if (cw === ',' && ['and', 'or'].includes(word(a.i + 1)) && a.node.head && !a.node.conj && word(a.i + 2) === 'the' && at(a.i + 3, 'ADJ').some(x => x.f === 'sup') && !at(a.i + 4, 'N').length) { const op = word(a.i + 1), el = { det: 'the', head: [T[a.i + 3].w], elidedHead: a.node.head[a.node.head.length - 1] }, j = a.i + 4;
         co.push(R({ conj: [a.node, el], op, plural: op === 'and' }, j, a.rules.concat(['G-COORD-NP', 'NP-ELIDED-HEAD'])));
@@ -345,6 +351,8 @@ function Parser(toks, lex) {
       if (['every', 'each'].includes(word(j)) && at(j + 1, 'NUM').length && spanUnit(word(j + 2))) { const phrase = word(j) + ' ' + word(j + 1) + ' ' + word(j + 2); if (!list.some(x => x.time === phrase)) go(j + 3, list.concat([{ time: phrase, role: 'kala' }]), rules.concat(['K-KALA-QUANT-NUM'])); }
       /* K-ADJUNCT-COMMA (4.9.248): a comma before a preposition is orthography of that adjunct ("superposition, with probability"), kept so the clause realizes the same surface */
       if (word(j) === ',' && at(j + 1, 'PREP').length && !['of', 'to', 'as'].includes(word(j + 1))) for (const n of np(j + 2, true)) { const role = KARAKA[word(j + 1)] || 'adhikarana'; go(n.i, list.concat([{ prep: word(j + 1), np: n.node, role, comma: true }]), rules.concat(['K-ADJUNCT-COMMA', 'K-' + role.toUpperCase() + '-' + word(j + 1).toUpperCase()], n.rules)); }
+      /* K-ADJUNCT-COMMA-AND: the last adjunct of a comma list may be joined by and / or ("..., and in South Asia") */
+      if (word(j) === ',' && ['and', 'or'].includes(word(j + 1)) && at(j + 2, 'PREP').length && !['of', 'to', 'as'].includes(word(j + 2))) for (const n of np(j + 3, true)) { const role = KARAKA[word(j + 2)] || 'adhikarana'; go(n.i, list.concat([{ prep: word(j + 2), np: n.node, role, comma: true }]), rules.concat(['K-ADJUNCT-COMMA-AND', 'K-' + role.toUpperCase() + '-' + word(j + 2).toUpperCase()], n.rules)); }
       if (['last', 'next', 'this'].includes(word(j)) && j + 1 < T.length && TIMEW.has(word(j + 1))) go(j + 2, list.concat([{ time: word(j) + ' ' + word(j + 1), role: 'kala' }]), rules.concat(['K-KALA-DEICTIC']));
     })(i, [], []);
     return res;
@@ -537,6 +545,8 @@ if (/^(all|both|each)$/.test(word(n.j)) && word(n.j + 1) === 'been') res.push(R(
       let j = c.i; const comma = word(j) === ','; if (comma) j++;
       if (SUBW.has(word(j)) && !c.node.cond) for (const k of clause(j + 1)) if (full(k)) out.push(R({ type: 'decl', clause: Object.assign({}, c.node, { sub: { conj: word(j), clause: k.node } }) }, k.i, ['G-SUBORD-POSTPOSED-' + word(j).toUpperCase()].concat(c.rules, k.rules)));
       if (['and', 'but'].includes(word(j))) for (const d of clause(j + 1)) if (full(d)) out.push(R({ type: 'decl', clause: { coord: [c.node, d.node], op: 'and', comma: comma } }, d.i, ['G-COORD-CLAUSE'].concat(c.rules, d.rules)));
+      /* G-PARTICIPLE-ADJUNCT: a comma and a gerund clause share the main kartā ("..., wintering south to Africa"). */
+      if (comma && c.node.subj && !c.node.coord) for (const v of vpNF(j, 'ing')) if (full(v) && v.node.verb) out.push(R({ type: 'decl', clause: { coord: [c.node, Object.assign({ subj: c.node.subj, sharedSubj: true }, v.node)], op: null, comma: true } }, v.i, ['G-PARTICIPLE-ADJUNCT'].concat(c.rules, v.rules)));
     }
     return out;
   }

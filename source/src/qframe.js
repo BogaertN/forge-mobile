@@ -102,7 +102,9 @@
     if (locName(forge, out.propn)) out.loc = true;
     if (n.num != null && n.num !== '') out.num = str(n.num);
     if (Array.isArray(n.conj)) out.conj = n.conj.map(x => np(x, forge));
+    if (Array.isArray(n.surface) && n.surface.length) out.surface = n.surface.slice();
     if (n.of && typeof n.of === 'object') out.of = np(n.of, forge);
+    if (n.partRel && n.partRel.verb) out.partRel = { kriya: n.partRel.verb.lemma || null, adj: (n.partRel.adj || []).map(a => ({ prep: a.prep || null, role: a.role || null, np: a.np && typeof a.np === 'object' ? np(a.np, forge) : null })) };
     /* A relative clause stays on its antecedent. The antecedent's head is not replaced by the relative's subject. */
     const rel = n.relObj || n.rel;
     if (rel && rel.verb) {
@@ -190,6 +192,10 @@
       if (scaled) return scaled;
     }
     if (!p || !p.clause) return rec;
+    if (p.clause.coord && p.clause.coord.length) {
+      const bits = p.clause.coord.map(cl => { const one = Object.assign({ schema: CLAUSE, text, parsed: false, calls_llm: false }, roles(cl, forge)); if (one.kriya) one.parsed = true; delete one.material; return one; });
+      return Object.assign(rec, { parsed: bits.length > 0 && bits.every(bit => bit.parsed), parses: p.parses, sentences: bits });
+    }
     const r = roles(p.clause, forge);
     const adj = (p.clause.adj || []).map(a => ({ prep: a.prep || null, role: a.role || null, np: a.np && typeof a.np === 'object' ? np(a.np) : null }));
     delete r.material; return Object.assign(rec, r, { parsed: true, parses: p.parses, adjuncts: adj }, openLex ? { lexicon: 'open' } : {});
@@ -199,18 +205,51 @@
    * Only the subordinators themselves split ("even though", "although", initial "though", "because" — never "because of",
    * which is a prepositional cause, not a clause). A part shorter than two words is not split off. Mirrored exactly in
    * engine/rmc_engine_v1/clause_split.py. Deterministic; no model. */
-  const SPLIT = [
-    { re: /^(?:even though|although|though)\s+(.+?),\s+(.+)$/i, links: ['concessive', null] },
-    { re: /^because\s+(?!of\b)(.+?),\s+(.+)$/i, links: ['hetu', null] },
-    { re: /^(.+?),?\s+(?:even though|although)\s+(.+)$/i, links: [null, 'concessive'] },
-    { re: /^(.+?),?\s+because\s+(?!of\b)(.+)$/i, links: [null, 'hetu'] },
-  ];
+  function bareSentence(s) {
+    let t = String(s || '').trim();
+    while (t && '.!?'.indexOf(t.charAt(t.length - 1)) >= 0) t = t.slice(0, -1).trim();
+    return t;
+  }
+  function splitWords(text) { return String(text || '').split(/\s+/).filter(Boolean); }
+  function lowerWords(text) { return splitWords(text).map(w => w.toLowerCase().replace(/,/g, '')); }
+  function leadingSplit(text, markers) {
+    const low = text.toLowerCase();
+    for (let i = 0; i < markers.length; i++) {
+      const prefix = markers[i] + ' ';
+      if (low.indexOf(prefix) !== 0) continue;
+      const rest = text.slice(prefix.length);
+      const comma = rest.indexOf(',');
+      if (comma < 0) return null;
+      return [rest.slice(0, comma).trim(), rest.slice(comma + 1).trim()];
+    }
+    return null;
+  }
+  function laterSplit(text, marker, refuseNext) {
+    const words = splitWords(text);
+    const lowered = lowerWords(text);
+    const needle = marker.split(' ');
+    for (let i = 1; i < words.length; i++) {
+      let hit = true;
+      for (let j = 0; j < needle.length; j++) if (lowered[i + j] !== needle[j]) hit = false;
+      if (!hit) continue;
+      if (refuseNext && lowered[i + needle.length] === refuseNext) continue;
+      return [words.slice(0, i).join(' ').replace(/,$/, '').trim(), words.slice(i + needle.length).join(' ').trim()];
+    }
+    return null;
+  }
   function splitClauses(s, link) {
-    const t = String(s || '').replace(/[.!?]+$/, '').trim(); const own = link || 'main';
-    for (const r of SPLIT) {
-      const m = t.match(r.re); if (!m) continue;
-      const a = m[1].trim(), b = m[2].trim(); if (a.split(/\s+/).length < 2 || b.split(/\s+/).length < 2) continue;
-      return splitClauses(a, r.links[0] || own).concat(splitClauses(b, r.links[1] || own));
+    const t = bareSentence(s); const own = link || 'main';
+    let found = leadingSplit(t, ['even though', 'although', 'though']);
+    let links = ['concessive', null];
+    if (!found) {
+      found = leadingSplit(t, ['because']);
+      links = ['hetu', null];
+      if (found && lowerWords(found[0])[0] === 'of') found = null;
+    }
+    if (!found) { found = laterSplit(t, 'even though') || laterSplit(t, 'although'); links = [null, 'concessive']; }
+    if (!found) { found = laterSplit(t, 'because', 'of'); links = [null, 'hetu']; }
+    if (found && splitWords(found[0]).length >= 2 && splitWords(found[1]).length >= 2) {
+      return splitClauses(found[0], links[0] || own).concat(splitClauses(found[1], links[1] || own));
     }
     return [{ text: t, link: own }];
   }

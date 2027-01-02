@@ -13,7 +13,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import re
 import subprocess
 from fractions import Fraction
 from functools import reduce
@@ -147,7 +146,7 @@ def plan(question: str, frame: dict[str, Any] | None = None, facts: list[dict[st
          memory: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     from rmc_engine_v1.sim_karaka import memory_facts, read
     from rmc_engine_v1.sim_scene import scene_from_reading
-    q = re.sub(r"\s+", " ", str(question or "").strip())
+    q = " ".join(str(question or "").split())
     remembered = memory_facts(memory)
     # A quantity the question states is already on the frame. Remembered rows fill only what it did not state.
     reading = read(q, frame, (remembered or []) + list(facts or []))
@@ -332,7 +331,7 @@ def _circuit_from_frame(q: str, reading: dict[str, Any], key: str | None) -> dic
             v = num
         elif unit in ("kiloohm", "ohm", "ohms"):
             rs.append(num * (1e3 if unit == "kiloohm" else 1.0))
-        elif re.fullmatch(r"\d+(?:\.\d+)?k", unit) or unit == "k":
+        elif unit == "k" or _kilo_amount(unit) is not None:
             rs.append(num * 1e3)
         elif unit in ("uf", "µf", "μf"):
             cap = num * 1e-6
@@ -344,12 +343,13 @@ def _circuit_from_frame(q: str, reading: dict[str, Any], key: str | None) -> dic
             t = num
     # a fused token "1k" / "2k" is one word in the tagger
     for tok in part.get("tokens") or []:
-        m = re.fullmatch(r"(\d+(?:\.\d+)?)k", str(tok.get("w") or ""), flags=re.I)
-        if m:
-            rs.append(float(m.group(1)) * 1e3)
-        m = re.fullmatch(r"(\d+(?:\.\d+)?)uf", str(tok.get("w") or ""), flags=re.I)
-        if m:
-            cap = float(m.group(1)) * 1e-6
+        word = str(tok.get("w") or "")
+        kilo = _kilo_amount(word)
+        if kilo is not None:
+            rs.append(kilo)
+        micro = _microfarad_amount(word)
+        if micro is not None:
+            cap = micro
     for m in measures(part):
         h = m.get("head") or ""
         n = m["num"]
@@ -430,179 +430,6 @@ def _reaction_from_frame(q: str, reading: dict[str, Any], key: str | None) -> di
                     reaction_class=rule, source=D["sources"]["reactions"])
 
 
-def _cfd_case(low: str) -> dict[str, Any]:
-    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:m/s|meters? per second)", low)
-    return {"speed_m_s": float(m.group(1)) if m else None, "text": low[:200]}
-
-
-def _substance_in(low: str) -> str | None:
-    for name in sorted(data()["substances"], key=len, reverse=True):
-        if re.search(r"\b" + re.escape(name) + r"\b", low):
-            return name
-    return None
-
-
-def _substances(low: str) -> list[str]:
-    out, rest = [], low
-    for name in sorted(data()["substances"], key=len, reverse=True):
-        if re.search(r"\b" + re.escape(name) + r"\b", rest):
-            out.append((rest.index(name), name))
-            rest = re.sub(r"\b" + re.escape(name) + r"\b", " " * len(name), rest)
-    return [n for _, n in sorted(out)]
-
-
-def _plan_reaction(q: str, r: str, key: str | None) -> dict[str, Any]:
-    D = data()
-    names = [n for n in _substances(r)]
-    if not names:
-        return _hold(q, "unknown_substance", "karma")
-    burn = bool(re.search(r"\b(burn\w*|combust\w*|ignite\w*)\b", r)) or "oxygen" in names and len(names) == 2 and any(
-        "C" in _parse_formula(D["substances"][n]["formula"]) for n in names if n != "oxygen")
-    reactants = [D["substances"][n]["formula"] for n in names]
-    if burn and "O2" not in reactants:
-        reactants.append("O2"); names.append("oxygen")
-    products, rule = None, None
-    for s in D["synthesis"]:
-        if sorted(s["reactants"]) == sorted(reactants):
-            products, rule = list(s["products"]), "synthesis"
-    if products is None and burn:
-        fuel = [f for f in reactants if f != "O2"]
-        if len(fuel) == 1 and set(_parse_formula(fuel[0])) <= {"C", "H", "O"} and "C" in _parse_formula(fuel[0]):
-            products, rule = ["CO2", "H2O"], "combustion"
-        elif fuel == ["H2"]:
-            products, rule = ["H2O"], "synthesis"
-    if products is None:
-        return _hold(q, "reaction_class_unknown", "products", reactants=reactants)
-    return _problem(q, "chemistry_ondevice", key, reactant_names=names, reactants=reactants, products=products,
-                    reaction_class=rule, source=D["sources"]["reactions"])
-
-
-def _num(pat: str, s: str) -> float | None:
-    m = re.search(pat, s)
-    return float(m.group(1)) if m else None
-
-
-def _seconds(r: str) -> float | None:
-    m = re.search(r"for\s+(\d+(?:\.\d+)?)\s*(seconds?|s|minutes?|min|hours?|h|milliseconds?|ms)\b", r)
-    if not m:
-        return None
-    u = m.group(2)
-    f = 0.001 if u.startswith("ms") or u.startswith("milli") else 60 if u.startswith("min") else 3600 if u.startswith("h") else 1
-    return float(m.group(1)) * f
-
-
-def _plan_kinetics(q: str, r: str, key: str | None) -> dict[str, Any]:
-    k = _num(r"rate constant (?:of )?(\d+(?:\.\d+)?)", r)
-    c0 = _num(r"(\d+(?:\.\d+)?)\s*(?:mol/l|molar|m\b|mol per liter)", r)
-    t = _seconds(r)
-    if k is None or c0 is None or t is None:
-        return _hold(q, "kinetics_quantity_missing", "rate constant, concentration or time")
-    order = 2 if re.search(r"second[- ]order", r) else 1
-    return _problem(q, "chemistry_kinetics", key, k=k, c0=c0, t=t, order=order)
-
-
-def _plan_sequence(q: str, r: str, raw: str, key: str | None) -> dict[str, Any]:
-    m = re.search(r"\b([acgtu]{6,})\b", r)
-    if not m:
-        return _hold(q, "sequence_missing", "sequence")
-    seq = m.group(1).upper()
-    op = "transcribe" if re.search(r"transcri", r) and not re.search(r"translat|ribosome|protein", r) else "translate"
-    kind = "RNA" if ("U" in seq and "T" not in seq) else "DNA"
-    return _problem(q, "biology_ondevice", key, sequence=seq, op=op, kind=kind)
-
-
-def _plan_enzyme(q: str, r: str, key: str | None) -> dict[str, Any]:
-    vmax = _num(r"vmax (?:of |is |=\s*)?(\d+(?:\.\d+)?)", r)
-    km = _num(r"\bkm (?:of |is |=\s*)?(\d+(?:\.\d+)?)", r)
-    s0 = _num(r"(\d+(?:\.\d+)?)\s*(?:mm|millimolar)\s+(?:of\s+)?substrate", r) or _num(r"substrate (?:of |at )?(\d+(?:\.\d+)?)", r)
-    t = _seconds(r)
-    if None in (vmax, km, s0, t):
-        return _hold(q, "enzyme_quantity_missing", "Vmax, Km, substrate or time")
-    return _problem(q, "biology_kinetics", key, vmax=vmax, km=km, s0=s0, t=t,
-                    note="well-mixed Michaelis-Menten ODE; spatial reaction-diffusion (dune-copasi) is a Home PC slot")
-
-
-def _plan_orbit(q: str, r: str, key: str | None) -> dict[str, Any]:
-    body = "earth"
-    for b in ("earth", "moon", "mars", "venus", "mercury", "jupiter", "saturn", "sun"):
-        if re.search(r"\b" + b + r"\b", r):
-            body = b
-            break
-    alt = None
-    m = re.search(r"(\d+(?:\.\d+)?)\s*(km|kilometers?|kilometres?|m|meters?|miles?)\b", r)
-    if m:
-        u = m.group(2)
-        alt = float(m.group(1)) * (1000 if u.startswith("k") else 1609.344 if u.startswith("mi") else 1)
-    if alt is None and "surface" not in r:
-        return _hold(q, "altitude_missing", "altitude")
-    return _problem(q, "astronomy_ondevice", key, body=body, altitude_m=alt or 0.0)
-
-
-def _plan_quantum(q: str, r: str, key: str | None) -> dict[str, Any]:
-    state = 1 if re.search(r"(\|1>|\|1⟩|state 1\b|state one|one state|excited)", r) else 0
-    if re.search(r"hadamard", r):
-        op = {"gate": "H"}
-    elif re.search(r"pauli[- ]?x|\bx gate|\bnot gate", r):
-        op = {"gate": "X"}
-    elif re.search(r"pauli[- ]?y|\by gate", r):
-        op = {"gate": "Y"}
-    elif re.search(r"pauli[- ]?z|\bz gate", r):
-        op = {"gate": "Z"}
-    elif re.search(r"rabi|pulse", r):
-        m = re.search(r"(?:pi|π)\s*(?:/|over)\s*(\d+)", r)
-        op = {"gate": "RABI", "theta_over_pi": 1.0 / float(m.group(1)) if m else 1.0}
-    else:
-        return _hold(q, "gate_missing", "gate")
-    return _problem(q, "quantum_ondevice", key, state=state, **op)
-
-
-_SI = {"": 1.0, "k": 1e3, "m": 1e-3, "meg": 1e6, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "n": 1e-9, "p": 1e-12}
-
-
-def _ohms(r: str) -> list[float]:
-    out = []
-    for m in re.finditer(r"(\d+(?:\.\d+)?)\s*(k|kilo|m|mega|meg)?\s*(?:ohms?|Ω|\b)(?=[\s,.]|$)", r):
-        pre = (m.group(2) or "")
-        tail = r[m.end(): m.end() + 12]
-        txt = m.group(0)
-        if not (re.search(r"(ohm|Ω)", txt) or pre in ("k", "kilo")):
-            continue
-        mult = 1e3 if pre in ("k", "kilo") else 1e6 if pre in ("mega", "meg") or (pre == "m" and "ohm" in txt) else 1.0
-        out.append(float(m.group(1)) * mult)
-    return out
-
-
-def _plan_circuit(q: str, r: str, key: str | None) -> dict[str, Any]:
-    v = _num(r"(\d+(?:\.\d+)?)\s*(?:v|volts?)\b", r)
-    if v is None:
-        return _hold(q, "voltage_missing", "voltage")
-    rs = _ohms(r)
-    m = re.search(r"(\d+(?:\.\d+)?)\s*(µ|μ|u|micro|n|nano|p|pico|m|milli)?\s*(?:f|farads?)\b", r)
-    if m:
-        pre = m.group(2) or ""
-        c = float(m.group(1)) * {"": 1, "µ": 1e-6, "μ": 1e-6, "u": 1e-6, "micro": 1e-6, "n": 1e-9, "nano": 1e-9,
-                                 "p": 1e-12, "pico": 1e-12, "m": 1e-3, "milli": 1e-3}[pre]
-        if not rs:
-            return _hold(q, "resistor_missing", "resistance")
-        t = _seconds(r) or 5 * rs[0] * c
-        net = (f"* FORGE RC charge\nV1 in 0 PWL(0 0 1n {v:g})\nR1 in out {rs[0]:g}\nC1 out 0 {c:g} IC=0\n"
-               f".tran {t / 500:g} {t:g} 0 {t / 500:g} uic\n.end\n")
-        return _problem(q, "circuits_wasm", key, topology="rc", V=v, R=rs[0], C=c, t=t, netlist=net)
-    if len(rs) < 1:
-        return _hold(q, "resistor_missing", "resistance")
-    if "parallel" in r and len(rs) >= 2:
-        lines = "".join(f"R{i + 1} in 0 {x:g}\n" for i, x in enumerate(rs))
-        topo = "parallel"
-    elif "divider" in r and len(rs) >= 2:
-        lines = f"R1 in out {rs[0]:g}\nR2 out 0 {rs[1]:g}\n"
-        topo = "divider"
-    else:
-        nodes = ["in"] + [f"n{i}" for i in range(1, len(rs))] + ["0"]
-        lines = "".join(f"R{i + 1} {nodes[i]} {nodes[i + 1]} {x:g}\n" for i, x in enumerate(rs))
-        topo = "series" if len(rs) > 1 else "single"
-    net = f"* FORGE {topo}\nV1 in 0 DC {v:g}\n{lines}.op\n.end\n"
-    return _problem(q, "circuits_wasm", key, topology=topo, V=v, netlist=net, **_resistor_fields(rs))
-
 
 # ---------------------------------------------------------------- formulas
 
@@ -610,9 +437,65 @@ _EL = ("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co N
        "Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe").split()
 
 
+
+def _is_number(word: str) -> bool:
+    text = str(word or "")
+    if not text:
+        return False
+    seen_dot = False
+    for i, ch in enumerate(text):
+        if ch == "." and not seen_dot and i > 0 and i + 1 < len(text):
+            seen_dot = True
+            continue
+        if ch < "0" or ch > "9":
+            return False
+    return True
+
+
+def _kilo_amount(word: str) -> float | None:
+    text = str(word or "")
+    if len(text) < 2 or text[-1] not in "kK" or not _is_number(text[:-1]):
+        return None
+    return float(text[:-1]) * 1e3
+
+
+def _microfarad_amount(word: str) -> float | None:
+    text = str(word or "")
+    if not text.lower().endswith("uf") or not _is_number(text[:-2]):
+        return None
+    return float(text[:-2]) * 1e-6
+
+
+def _formula_tokens(formula: str) -> list[str]:
+    text = str(formula or "")
+    out: list[str] = []
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if ch in "()":
+            out.append(ch)
+            i += 1
+        elif ch.isdigit():
+            j = i + 1
+            while j < len(text) and text[j].isdigit():
+                j += 1
+            out.append(text[i:j])
+            i = j
+        elif "A" <= ch <= "Z":
+            if i + 1 < len(text) and "a" <= text[i + 1] <= "z":
+                out.append(text[i:i + 2])
+                i += 2
+            else:
+                out.append(ch)
+                i += 1
+        else:
+            i += 1
+    return out
+
+
 def _parse_formula(f: str) -> dict[str, int]:
     stack: list[dict[str, int]] = [{}]
-    for tok in re.findall(r"[A-Z][a-z]?|\d+|\(|\)", f):
+    for tok in _formula_tokens(f):
         if tok == "(":
             stack.append({})
         elif tok == ")":

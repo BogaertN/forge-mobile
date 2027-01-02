@@ -1,6 +1,6 @@
 {
   "ruling": "Nic dropped the full release.sh gate on 2026-10-21 (4:49 PM): targeted suites for the touched files only",
-  "release": "4.9.305",
+  "release": "4.9.306",
   "suites": [
     "r4249_suite.js",
     "ask_contract.js",
@@ -64,6 +64,7 @@
     "r4310_suite.js",
     "r4311_suite.js",
     "r4312_suite.js",
+    "r4313_suite.js",
     "r4245_suite.js",
     "r4248_suite.js",
     "r4247_suite.js",

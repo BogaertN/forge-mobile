@@ -963,7 +963,11 @@
   function grammarNp(np) {
     if (!np) return null;
     if (np.conj && np.conj.length) return { conj: np.conj.map(grammarNp).filter(Boolean), op: np.op || 'and', plural: true };
-    if (np.propn) return { propn: np.propn };
+    if (np.propn) {
+      const surface = Array.isArray(np.surface) ? np.surface.filter(Boolean) : [];
+      if (surface.length > 1) return { head: surface.map(String), surface: surface.map(String) };
+      return { propn: np.propn };
+    }
     const head = (np.head && np.head.length) ? np.head.slice() : String(np.text || '').toLowerCase().split(/\s+/).filter(Boolean);
     if (!head.length) return null;
     const out = { head: head };
@@ -1170,16 +1174,13 @@
     const lex = forge && forge.lexicon;
     let raw = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/\b\d[\d,]*(?:\.\d+)?\s*(?:km|mi|m|days?)?\b/gi, ' ').replace(/\s+/g, ' ').trim();
     if (!name || !raw) return [];
-    if (raw.toLowerCase().indexOf(name) < 0 && !/^(they|it|its|this|these|those|their)\b/i.test(raw) && !/\bdiet consists(?: mainly)? of\b/i.test(raw)) return [];
+    if (raw.toLowerCase().indexOf(name) < 0 && !/^(they|it|its|this|these|those|their)\b/i.test(raw)) return [];
     if (/^its\b/i.test(raw)) raw = 'A ' + name + raw.slice(3);
-    const diet = raw.match(/\bdiet consists(?: mainly)? of (.+)$/i) || raw.match(/\bfeeds?(?: mainly)? on (.+)$/i) || raw.match(/\bprey(?:s|ed)? upon (.+)$/i) || raw.match(/\bsearches for (.+)$/i);
-    if (diet) return ['A ' + name + ' feeds on ' + diet[1].replace(/[.]+$/, '')];
     const found = raw.match(/\b(?:are|is|can be) found (on|in) ([^.]+)/i);
     if (found) {
       const place = found[2].match(/\b(coasts?|marshes|marsh|bogs?|swamps?|meadows?|rivers?|ponds?|shores?|wetlands?|reeds?|mud)\b/i);
       return ['A ' + name + ' lives ' + found[1].toLowerCase() + ' ' + (place ? place[1] : found[2].replace(/,.*$/, '').replace(/ worldwide.*$/i, ''))];
     }
-    if (/\bground-nesting\b/i.test(raw) || /\bnests? of\b/i.test(raw) || /\bscrapes in the ground\b/i.test(raw)) return ['A ' + name + ' nests on the ground'];
     if (/^their\b/i.test(raw)) raw = 'A ' + name + raw.slice(5);
     const plural = new RegExp('^(?:the\\s+)?' + name + 's\\b', 'i');
     if (plural.test(raw)) {
@@ -1211,21 +1212,6 @@
       }
       return piece;
     }).filter(piece => piece.split(/\s+/).length >= 3);
-  }
-  function winteringSentence(topic, text, forge) {
-    const G = grammar();
-    if (!G || !G.tokenize || !topic) return [];
-    let toks = [];
-    try { toks = G.tokenize(String(text || '')) || []; } catch (e) { return []; }
-    const words = toks.map(tok => String(tok && (tok.w || tok) || '').toLowerCase());
-    const surface = toks.map(tok => String(tok && (tok.orig || tok.w || tok) || ''));
-    const at = words.findIndex(word => word === 'wintering' || word === 'winters' || word === 'wintered');
-    if (at < 0) return [];
-    const inn = words.indexOf('in', at + 1);
-    if (inn < 0 || inn + 1 >= words.length) return [];
-    const place = surface[inn + 1] || words[inn + 1];
-    if (!place || place.length < 3) return [];
-    return ['A ' + topic + ' winters in ' + place];
   }
   function foodFromText(text, forge) {
     const G = grammar();
@@ -1262,17 +1248,79 @@
     const hit = parses.find(row => row && row.node && row.node.clause);
     return hit ? hit.node.clause : null;
   }
+  function coveredClause(text, forge, Q) {
+    const G = grammar();
+    if (!G || !G.Parser || !G.tokenize || !forge || !forge.lexicon) return null;
+    let toks = [];
+    try { toks = G.tokenize(String(text || '').replace(/[.!?]+$/, '')) || []; } catch (e) { return null; }
+    let got = null;
+    try { got = G.Parser(toks, forge.lexicon).partial(); } catch (e) { return null; }
+    if (!got || got.kind !== 'clause' || !got.i || got.i >= toks.length) return null;
+    const span = toks.slice(0, got.i).map(tok => String(tok && (tok.orig || tok.w) || '')).filter(word => word && word !== ',').join(' ');
+    if (!span) return null;
+    try { return Q && Q.clause ? Q.clause(span + '.', forge) : null; } catch (e) { return null; }
+  }
+  function dietFromParse(topic, text, clause, row, forge) {
+    const lex = lexOf(forge);
+    const topicName = String(topic || '').toLowerCase();
+    if (!clause || !topicName) return null;
+    const dietSense = nounClass(lex, 'diet');
+    if (dietSense && dietSense !== 'noun.food') return null;
+    let foodNp = null;
+    const karma = clause.karma;
+    const dietNp = karma && karma.of && String(karma.of.head || '') === 'diet' ? karma.of : (String((clause.kartr && clause.kartr.head) || '') === 'diet' ? clause.kartr : null);
+    if (karma && karma.of && String(karma.of.head || '') === 'diet') foodNp = clause.kartr;
+    else if (String(clause.kriya || '') === 'consist' && String((clause.kartr && clause.kartr.head) || '') === 'diet') {
+      const of = (clause.adj || clause.adjuncts || []).find(adj => adj && adj.prep === 'of' && adj.np);
+      foodNp = of && of.np;
+    }
+    if (!dietNp || !foodNp || !headOf(foodNp)) return null;
+    const owner = dietNp.owner && String(dietNp.owner.head || dietNp.owner.text || '').toLowerCase();
+    if (owner && owner !== topicName && owner !== topicName + 's') return null;
+    const foodClass = nounClass(lex, headOf(foodNp));
+    if (foodClass && foodClass !== 'noun.animal' && foodClass !== 'noun.food' && foodClass !== 'noun.plant' && foodClass !== 'noun.substance') return null;
+    return {
+      text: String(text || ''), agent: topicName, action: 'feed', patient: headOf(foodNp), patient_np: npKeep(foodNp),
+      infinitive: false, location: '', location_np: null, prep: 'on', time: '', kind: 'diet', purpose: null,
+      fact: !!(row && row.fact === true && row.admitted === true), single_source: !(row && row.admitted === true), imagery: !(row && row.admitted === true)
+    };
+  }
+  function placeFromParse(topic, text, clause, row, action, kind) {
+    const topicName = String(topic || '').toLowerCase();
+    const loc = (clause.adj || clause.adjuncts || []).find(adj => adj && adj.np && (adj.role === 'adhikarana' || adj.prep === 'on' || adj.prep === 'in' || adj.prep === 'at'));
+    if (!loc || !headOf(loc.np)) return null;
+    return {
+      text: String(text || ''), agent: topicName, action: action, patient: '', patient_np: null, infinitive: false,
+      location: headOf(loc.np), location_np: npKeep(loc.np), prep: loc.prep || 'on', time: '', kind: kind, purpose: null,
+      fact: !!(row && row.fact === true && row.admitted === true), single_source: !(row && row.admitted === true), imagery: !(row && row.admitted === true)
+    };
+  }
+  function nestFromParse(topic, text, clause, row) {
+    if (!clause || String(clause.kriya || '') !== 'be') return null;
+    if (String((clause.kartr && clause.kartr.head) || '') !== 'nest') return null;
+    return placeFromParse(topic, text, clause, row, 'nest', 'breeding');
+  }
+  function breedFromParse(topic, text, clause, row) {
+    const part = clause && clause.kartr && clause.kartr.partRel;
+    if (!part || (part.kriya !== 'breed' && part.kriya !== 'nest')) return null;
+    return placeFromParse(topic, text, { adj: part.adj, adjuncts: part.adj }, row, part.kriya, 'breeding');
+  }
   function framesOf(topic, clauses, forge) {
     const Q = isNode ? require('./qframe.js') : root.KQFrame;
     const frames = [];
+    const remember = item => {
+      if (!item) return;
+      if (frames.every(old => old.text !== item.text && !(old.action === item.action && old.location === item.location && old.patient === item.patient))) frames.push(item);
+    };
     (clauses || []).forEach(row => {
       const text = String(row && row.text || row || '').trim();
       if (!text || namingSection(row && row.section)) return;
-      const variants = [text].concat(simplifySentences(topic, text, forge)).concat(winteringSentence(topic, text, forge));
+      const variants = [text].concat(simplifySentences(topic, text, forge));
       variants.forEach(variant => {
         let clause = null;
         try { clause = Q && Q.clause ? Q.clause(variant, forge) : null; } catch (e) { clause = null; }
         if (!clause || clause.parsed === false) clause = openClause(variant, forge) || clause;
+        if (!clause || clause.parsed === false) clause = coveredClause(variant, forge, Q) || clause;
         if ((!clause || clause.parsed === false) && variant.indexOf(' and ') > 0) {
           const head = variant.split(' and ')[0];
           try { clause = Q && Q.clause ? Q.clause(head, forge) : clause; } catch (e) { clause = clause; }
@@ -1281,6 +1329,9 @@
         const bits = clause && clause.sentences ? clause.sentences : [clause];
         bits.forEach(bit => {
           if (!bit || bit.parsed === false) return;
+          remember(dietFromParse(topic, variant, bit, row, forge));
+          remember(nestFromParse(topic, variant, bit, row));
+          remember(breedFromParse(topic, variant, bit, row));
           const frame = frameFromClause(String(topic || '').toLowerCase(), variant, bit, row, forge);
           const extra = frame && frame.purpose ? purposeFrame(String(topic || '').toLowerCase(), variant, frame.purpose, row) : null;
           const kept = frame && !frame.dropped ? frame : null;
@@ -1288,7 +1339,10 @@
             if (!item || item.action === 'be' || item.action === 'have' || item.action === 'tend' || item.action === 'distinguish' || item.action === 'can' || item.action === 'consist' || item.action === 'range' || item.action === 'vary' || item.action === 'know') return;
             if (namingVerb(item.action) || item.action === 'include' || item.action === 'consist' || item.action === 'enjoy' || item.action === 'alter' || item.action === 'record' || item.action === 'distinguish') return;
             if (item.kind === 'event' && !item.location && !item.patient && !item.time) return;
-            if (frames.every(old => old.text !== item.text && !(old.action === item.action && old.location === item.location && old.patient === item.patient))) frames.push(item);
+            const agent = String(item.agent || '').toLowerCase();
+            const topicName = String(topic || '').toLowerCase();
+            if (item.kind !== 'conflict' && agent && topicName && agent !== topicName && agent !== topicName + 's' && agent !== 'they' && agent !== 'it') return;
+            remember(item);
           });
         });
       });
@@ -1324,7 +1378,7 @@
         clause.roles = { karma: { inf: { verb: { lemma: frame.patient, nf: 'inf' } } } };
       } else if (food && frame.patient && frame.patient !== frame.location && frame.patient !== 'south' && frame.patient !== 'north' && frame.patient !== 'east' && frame.patient !== 'west') clause.roles = { karma: food };
       const adj = [];
-      const placePrep = (frame.action === 'winter' && frame.prep === 'from') ? 'in' : (frame.prep || 'in');
+      const placePrep = (frame.action === 'winter' && (frame.prep === 'from' || frame.prep === 'to')) ? 'in' : (frame.prep || 'in');
       if (where) adj.push({ prep: (frame.location === 'south' || frame.location === 'north' || frame.location === 'east' || frame.location === 'west') ? 'to' : placePrep, np: (frame.location === 'south' || frame.location === 'north' || frame.location === 'east' || frame.location === 'west') ? { det: 'the', head: [frame.location] } : where });
       if (frame.time) adj.push({ prep: frame.time === 'winter' || frame.time === 'spring' || frame.time === 'summer' || frame.time === 'autumn' ? 'in' : 'during', np: { head: [frame.time] } });
       if (adj.length) clause.adj = adj;
