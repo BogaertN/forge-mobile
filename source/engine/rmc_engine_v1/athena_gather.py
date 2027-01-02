@@ -479,6 +479,9 @@ def admit_documents(topic: str, documents: list[dict[str, Any]]) -> list[dict[st
             scale = "held"
         anchors = [{"id": str(row.get("publisher") or row.get("source_id") or "anchor"), "text": row.get("text") or text, "source": "hosted"} for row in cluster]
         gated = gate_claim(text, "What is a " + head + "?", anchors)
+        # The phone has no node parser. A clause the page already parsed still has to pass drift and Gilligan.
+        if not gated.get("parsed") and cluster and all(isinstance(row.get("frame"), dict) and (row["frame"].get("parsed") or row["frame"].get("kriya")) for row in cluster):
+            gated = dict(gated, parsed=True, ok=gated.get("drift") == "clean" and gated.get("gilligan_ok") is True)
         drift = str(gated.get("drift") or "")
         admitted = k >= 2 and scale == "ok" and gated.get("ok") is True
         single = k == 1 and scale == "ok" and gated.get("parsed") is True and drift == "clean"
