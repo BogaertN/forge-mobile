@@ -613,6 +613,31 @@
       if (row.body.calls_llm === true || row.wrote_confirmed_shared === true || row.body.wrote_confirmed_shared === true) return false;
       return true;
     }
+    function quarantinePreview(row) {
+      const stack = row && row.body && row.body.stack || {};
+      const scored = {
+        candidate_id: row && row.id || 'unknown',
+        epsilon_s: stack.eps,
+        novelty_estimate: 0,
+        coherence_score: stack.integrity,
+        phase_path: []
+      };
+      if (!isNode) return { status: 'PREVIEW_DEFERRED', engine: 'dream_state_quarantine', candidate_id: scored.candidate_id, truth_support_allowed: false, memory_write_allowed: false, calls_llm: false };
+      try {
+        const cp = require('child_process');
+        const path = require('path');
+        const rootDir = path.join(__dirname, '..');
+        const py = 'import json,sys\nfrom rmc_engine_v1.dream_state_quarantine import preview_dream_record\nprint(json.dumps(preview_dream_record(json.load(sys.stdin))))';
+        const env = Object.assign({}, process.env, { PYTHONPATH: [path.join(rootDir, 'engine'), rootDir, path.join(rootDir, '_mathlibs')].join(path.delimiter) });
+        const proc = cp.spawnSync('python3', ['-c', py], { input: JSON.stringify(scored), cwd: rootDir, env: env, encoding: 'utf8', timeout: 20000 });
+        if (proc.status !== 0) return { status: 'PREVIEW_FAILED', engine: 'dream_state_quarantine', reason: String(proc.stderr || '').slice(-160), calls_llm: false };
+        const preview = JSON.parse(String(proc.stdout || '').trim().split('\n').pop());
+        preview.calls_llm = false;
+        return preview;
+      } catch (e) {
+        return { status: 'PREVIEW_FAILED', engine: 'dream_state_quarantine', reason: String(e && e.message || e).slice(0, 160), calls_llm: false };
+      }
+    }
     function writeCold(agent) {
       const stack = agent.stack || { packet: agent.packet || null, eps: null, eps_unmeasured: false, integrity: null, lane: 'spawn', calls_llm: false, curator: CURATOR_TASKS.indexOf(agent.task) >= 0 };
       const route = coldRoute(stack);
@@ -624,6 +649,7 @@
       };
       const bytes = canon(body);
       const row = { schema: COLD_SCHEMA, id: agent.id, sha256: sha256(bytes), bytes: bytes, body: body, route: route, wrote_confirmed_shared: false, wrote_pack: false, calls_llm: false, retired_at: body.retired_at };
+      if (route === 'dream_state_quarantine_candidate') row.quarantine = quarantinePreview(row);
       cold.push(row);
       if (route === 'dream_state_quarantine_candidate' && typeof opts.onQuarantine === 'function') opts.onQuarantine(row);
       return row;
