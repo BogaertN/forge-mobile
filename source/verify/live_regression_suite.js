@@ -61,18 +61,17 @@ function sourceFiles(dir, prefix) {
   return out;
 }
 
-T('a bottle push near the top plans a MuJoCo scene', () => {
+T('a bottle push asks for the missing shape instead of a default size', () => {
   const p = plan('What happens if you push a bottle near the top?');
-  expect(p.ok === true && p.solver === 'mujoco_wasm', JSON.stringify({ ok: p.ok, reason: p.reason, solver: p.solver }));
+  expect(p.ok !== true && p.reason === 'property_missing', JSON.stringify({ ok: p.ok, reason: p.reason, missing: p.missing }));
 });
-T('a bare bottle push is decided by the tip law', () => {
+T('a bare bottle push asks rather than using a default body', () => {
   const p = plan('What happens if you push a bottle?');
-  const outcomes = (((p.scene || {}).tip_law || {}).outcomes) || [];
-  expect(p.ok === true && p.solver === 'statics_ondevice' && outcomes.indexOf('slide') >= 0 && outcomes.indexOf('topple') >= 0, JSON.stringify({ ok: p.ok, solver: p.solver, outcomes }));
+  expect(p.ok !== true && p.reason === 'property_missing', JSON.stringify({ ok: p.ok, reason: p.reason, missing: p.missing }));
 });
-T('a cylinder push near the top plans a MuJoCo scene', () => {
+T('a cylinder push asks for the missing shape instead of a default size', () => {
   const p = plan('What happens if you push a cylinder near the top?');
-  expect(p.ok === true && p.solver === 'mujoco_wasm', JSON.stringify({ ok: p.ok, reason: p.reason, solver: p.solver }));
+  expect(p.ok !== true && p.reason === 'property_missing', JSON.stringify({ ok: p.ok, reason: p.reason, missing: p.missing }));
 });
 T('both resistor wordings plan the same circuit solver', () => {
   const applied = plan('What happens if 7 volts is applied across a 160 ohm resistor?');
@@ -80,13 +79,13 @@ T('both resistor wordings plan the same circuit solver', () => {
   expect(applied.ok === true && applied.solver === 'circuits_wasm', JSON.stringify(applied));
   expect(current.ok === true && current.solver === 'circuits_wasm', JSON.stringify({ ok: current.ok, reason: current.reason, solver: current.solver }));
 });
-T('a wooden block in water plans the buoyancy solver', () => {
+T('a wooden block in water holds until two publishers admit the densities', () => {
   const p = plan('What happens if I place a wooden block in water?');
-  expect(p.ok === true && p.solver === 'buoyancy_ondevice', JSON.stringify({ ok: p.ok, reason: p.reason, solver: p.solver }));
+  expect(p.ok !== true && (p.reason === 'unknown_fluid' || p.missing === 'density'), JSON.stringify({ ok: p.ok, reason: p.reason, missing: p.missing }));
 });
-T('a satellite orbit plans the astronomy solver', () => {
+T('a satellite orbit asks for the body parameters instead of an in-code table', () => {
   const p = plan('What happens if a satellite orbits Earth at 400 km?');
-  expect(p.ok === true && p.solver === 'astronomy_ondevice', JSON.stringify({ ok: p.ok, reason: p.reason, solver: p.solver }));
+  expect(p.ok !== true && p.reason === 'unknown_body', JSON.stringify({ ok: p.ok, reason: p.reason, solver: p.solver }));
 });
 T('the phone Python bundle is the engine the page loads, and it matches source', () => {
   const bundle = JSON.parse(fs.readFileSync(BUNDLE, 'utf8')).files || {};

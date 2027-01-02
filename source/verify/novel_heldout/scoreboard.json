@@ -317,6 +317,12 @@
       "single": { "spoke": 38, "held": 10, "n": 48 },
       "composite": { "spoke": 16, "held": 6, "n": 22 },
       "note": "Standing counts are unchanged. Clause splits and simulator plans read words. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
+    },
+    {
+      "version": "4.9.310",
+      "single": { "spoke": 37, "held": 11, "n": 48 },
+      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "note": "Standing single is 37 spoke and 11 held. Self-age speaks from the first recorded commit. Buoyancy asks for a density until two publishers admit it. The other holds ask for a missing depth or shape, a prior scene, or an unknown name. Composite was not re-run after the density gate."
     }
   ]
 }

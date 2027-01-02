@@ -52,11 +52,7 @@ import json, sys
 from rmc_engine_v1.sim_device import plan, derive_mechanism
 law = json.loads(sys.argv[1])
 derived = json.loads(sys.argv[2])
-p = plan("What happens if you push a bottle near the top?")
-p["scene"]["body"]["height"] = 0.3
-p["scene"]["body"]["radius"] = 0.045
-p["scene"]["surface"]["mu"] = 0.35
-p["scene"]["point"]["fraction"] = 0.5
+p = {"ok": True, "solver": "mujoco_wasm", "family": "physics", "question": "What happens if you push a canister near the middle?", "scene": {"action": "push", "body": {"noun": "canister", "shape": "cylinder", "height": 0.3, "radius": 0.045, "mass": 0.5}, "surface": {"name": "table", "mu": 0.35}, "point": {"name": "middle", "fraction": 0.5}, "gravity": 9.80665}}
 out = derive_mechanism(p, law, derived)
 mech = out.get("mechanism") or {}
 print(json.dumps({"ok": out.get("ok"), "method": out.get("method"), "fact": out.get("may_store_as_fact"), "why": out.get("causal_reason"), "effect": out.get("effect_text"), "outcome": out.get("outcome"), "trace": mech.get("trace"), "assumptions": mech.get("assumptions"), "derived": (out.get("run") or {}).get("derived")}))

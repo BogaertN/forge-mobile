@@ -32,7 +32,7 @@ from rmc_engine_v1.sim_device import solve, seal
 jobs = []
 for body in ("earth", "jupiter"):
   for alt in (200000, 400000, 800000, 1200000):
-    jobs.append({"solver":"astronomy_ondevice","family":"astronomy","body":body,"altitude_m":alt,"question":"orbit"})
+    jobs.append({"solver":"astronomy_ondevice","family":"astronomy","body":body,"altitude_m":alt,"question":"orbit","body_facts":{"gm":3.986004418e14 if body=="earth" else 1.26686534e17,"radius":6371000.0 if body=="earth" else 69911000.0}})
 for k, c0, t in ((0.05, 1.0, 4), (0.1, 1.0, 10), (0.2, 2.0, 5), (0.4, 1.5, 3), (0.15, 0.8, 12), (0.3, 1.2, 6), (0.08, 2.5, 8), (0.25, 0.5, 9)):
   jobs.append({"solver":"chemistry_kinetics","family":"chemistry","k":k,"c0":c0,"t":t,"order":1,"question":"kin"})
 for target, boil in ((10, 100), (40, 100), (90, 100), (150, 100), (30, 80), (110, 120)):

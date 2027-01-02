@@ -13,7 +13,7 @@ function register(C, expect) {
     const code = `
 import copy, json
 from rmc_engine_v1.sim_device import plan, solve, seal, tip_check
-base = plan("What happens if you push a bottle near the top?")
+base = {"ok": True, "solver": "mujoco_wasm", "family": "physics", "question": "push", "scene": {"action": "push", "body": {"noun": "sample", "shape": "cylinder", "height": 0.22, "radius": 0.03, "mass": 0.5}, "surface": {"name": "table", "mu": 0.25}, "point": {"name": "top", "fraction": 0.92}, "gravity": 9.80665, "push": {"margin": 1.25, "duration_s": 0.5}, "push_reference_mu": 0.25}}
 def one(spec, mass):
     height, radius, mu, fraction = spec
     p = copy.deepcopy(base)
@@ -77,7 +77,7 @@ print(json.dumps({
 import copy, json, sys
 from rmc_engine_v1.sim_device import plan, solve
 vals = json.load(sys.stdin)
-base = plan("What happens if you push a bottle near the top?")
+base = {"ok": True, "solver": "mujoco_wasm", "family": "physics", "question": "push", "scene": {"action": "push", "body": {"noun": "sample", "shape": "cylinder", "height": 0.22, "radius": 0.03, "mass": 0.5}, "surface": {"name": "table", "mu": 0.25}, "point": {"name": "top", "fraction": 0.92}, "gravity": 9.80665, "push": {"margin": 1.25, "duration_s": 0.5}, "push_reference_mu": 0.25}}
 sc = copy.deepcopy(base["scene"])
 if "height" in vals: sc["body"]["height"] = vals["height"]
 if "radius" in vals: sc["body"]["radius"] = vals["radius"]

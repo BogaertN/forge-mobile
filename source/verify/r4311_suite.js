@@ -1,4 +1,4 @@
-/* 4.9.309: a short plural definition covers its clause, and a quarantined unsourced definition is an Athena gap. */
+/* 4.9.310: a short plural definition covers its clause, and a quarantined unsourced definition is an Athena gap. */
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
@@ -95,7 +95,7 @@ T('the ask path fetches a definition gap and keeps only a two-publisher clause',
   const sim = read('src/sim_device.js');
   expect(/definition_gap/.test(app) && /gatherDefinition/.test(app) && /c\.admitted === true && c\.fact === true/.test(app), 'ask re-runs from an admitted gather clause');
   expect(/function gatherDefinition/.test(sim) && /Open English WordNet/.test(sim), 'definition gather uses the open fan-out and WordNet');
-  expect(read('VERSION').trim() === '4.9.309', 'VERSION');
+  expect(read('VERSION').trim() === '4.9.310', 'VERSION');
 });
 
 if (require.main === module) {

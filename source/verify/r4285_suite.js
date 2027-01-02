@@ -11,7 +11,7 @@ function register(C, expect) {
 import json
 from rmc_engine_v1.sim_device import plan, solve, seal
 q = "What happens if a satellite orbits Earth at 520 km?"
-p = plan(q)
+p = plan(q, facts=[{"head":"earth","property":"gm","value":3.986004418e14,"publishers":[{"host":"a.example"},{"host":"b.example"}],"gilligan_ok":True},{"head":"earth","property":"radius","value":6371000.0,"publishers":[{"host":"a.example"},{"host":"b.example"}],"gilligan_ok":True}])
 assert p.get("ok"), p
 rec = seal(p, solve(p))
 print(json.dumps(rec, default=str))

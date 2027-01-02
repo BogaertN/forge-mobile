@@ -194,6 +194,9 @@ def asked(question: str) -> dict[str, Any]:
         np = _norm_np(m.group(2))
         return {"relation": "attribute", "subject": np, "head": np[-1] if np else "", "about": _content(np),
                 "slot": slot[0], "verb": ""}
+    circuit = low.split()
+    if circuit[:1] == ["what"] and "current" in circuit and any(w in circuit for w in ("volt", "volts", "ohm", "ohms", "resistor")):
+        return {"relation": "quantity", "subject": ["current"], "head": "current", "about": ["current"], "verb": ""}
     m = re.match(r"^(?:what|who)\s+(?:is|are|was|were)\s+(.+)$", low)
     if m:
         np = _norm_np(m.group(1))

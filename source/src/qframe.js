@@ -686,13 +686,17 @@
           cond: condRoles ? Object.assign({ text: condTxt, parses: cond.parses, open: !!cond.open }, condCanon ? { canonical: [condCanon] } : {}, condRoles) : { text: condTxt, parsed: false, tokens: tokenLine(forge, condTxt) },
           rule: 'QF-WHAT-HAPPENS-IF',
         });
-        /* "were half as tall" did not parse as a clause. The degree and the dimension adjective are still on the tokens. */
-        if (f.cond && !f.cond.kriya && Array.isArray(f.cond.tokens)) {
+        /* A comparative degree and a dimension adjective are the scale, whether or not the clause parsed. */
+        if (f.cond) {
           const DEG = { half: 0.5, twice: 2, double: 2, triple: 3 };
           const DIM = { tall: 'height', high: 'height', wide: 'width', deep: 'depth', long: 'length' };
           let factor = null, dim = null;
-          for (const t of f.cond.tokens) {
-            const w = String(t.w || '').toLowerCase();
+          const bits = [];
+          if (f.cond.pred && f.cond.pred.text) bits.push(String(f.cond.pred.text));
+          (f.cond.adj || []).forEach(a => { if (a && a.np) bits.push(String(a.np.head || a.np.text || '')); });
+          (f.cond.tokens || []).forEach(t => bits.push(String(t.w || '')));
+          for (const raw of bits) {
+            const w = String(raw || '').toLowerCase();
             if (Object.prototype.hasOwnProperty.call(DEG, w)) factor = DEG[w];
             if (DIM[w]) dim = DIM[w];
           }
@@ -791,13 +795,37 @@
           f.partial = true; f.declarative = join(body) + ' is some ' + kind;
         }
         f.wh_role = 'pred'; f.wh_det = kind; f.rule = 'QF-WH-DET-COP-' + (f.partial ? 'SUBJ' : 'NOPARSE');
-      } else if (filler) { /* subject question: the wh-word is kartṛ ("who wrote Hamlet" → "someone wrote Hamlet") */
-        const s = join([filler].concat(rest)); const p = parse(forge, s);
+      } else if (wh === 'how' && lrest.length >= 2 && sensesOf(forge, lrest[0], 'a').length && (has(lrest[1], 'COP') || has(lrest[1], 'AUX'))) {
+        /* "How old are you?" is a copula whose predicate degree is the gap. The adjective comes from the lexicon. */
+        const adj = rest[0]; f.aux = lrest[1];
+        let body = rest.slice(2); let unit = [];
+        const inAt = body.findIndex(w => String(w).toLowerCase() === 'in');
+        if (inAt >= 1) { unit = body.slice(inAt); body = body.slice(0, inAt); }
+        const s = join(body.concat([f.aux, adj], unit));
+        const p = parse(forge, s) || parseOpen(forge, s);
         if (p && p.clause) { Object.assign(f, roles(p.clause, forge)); f.parsed = true; f.declarative = s; f.parses = p.parses; }
+        if (String(adj).toLowerCase() === 'old') f.pred = { type: 'np', text: 'something', head: 'something', owner: null, kernel: false, user: false, indef: true };
+        f.degree = String(adj).toLowerCase(); f.wh_role = 'pred'; f.rule = 'QF-HOW-ADJ-' + (f.parsed ? 'DECL' : 'NOPARSE');
+      } else if (filler) { /* subject question: the wh-word is kartṛ ("who wrote Hamlet" → "someone wrote Hamlet") */
+        const s = join([filler].concat(rest));
+        const strict = parse(forge, s);
+        const p = (strict && strict.clause) ? strict : parseOpen(forge, s);
+        if (p && p.clause) { Object.assign(f, roles(p.clause, forge)); f.parsed = true; f.declarative = s; f.parses = p.parses; if (!(strict && strict.clause)) f.lexicon = 'open'; }
         f.wh_role = 'kartr'; f.rule = 'QF-WH-SUBJ-' + (f.parsed ? 'DECL' : 'NOPARSE');
       } else { f.wh_role = adjunct; f.rule = 'QF-WH-ADJ-NOPARSE'; }
       f.speech_act = selfAct(f, wh, f.aux) || wh;
       if (f.quantity === 'many' && f.counted && f.counted.head === 'fact' && !f.parsed) { f.kriya = 'remember'; f.partial = true; f.wh_role = f.wh_role || 'karma'; }
+      const unknown = [];
+      for (let i = 0; i < lw.length; i++) {
+        const w = lw[i];
+        if (!w || has(w, 'WH') || has(w, 'COP') || has(w, 'AUX') || has(w, 'MOD') || has(w, 'DET') || has(w, 'PREP') || has(w, 'PRON')) continue;
+        if (w === 'my' || w === 'your' || w === 'his' || w === 'her' || w === 'its' || w === 'our' || w === 'their' || w === 'that' || w === 'this' || w === 'those' || w === 'these') continue;
+        if (sensesOf(forge, w).length) continue;
+        const shown = String(ws[i] || w).replace(/[?!.]+$/g, '');
+        if (shown && shown.split('').some(ch => ch >= '0' && ch <= '9')) continue;
+        if (unknown.indexOf(shown) < 0) unknown.push(shown);
+      }
+      if (unknown.length) f.unknown_names = unknown;
       return f;
     }
     if (isQ && (has(lw[0], 'COP') || has(lw[0], 'AUX') || has(lw[0], 'MOD'))) { /* yes/no: polarity of the declarative */

@@ -480,6 +480,9 @@ def read(question: str, frame: dict[str, Any] | None = None, facts: list[dict[st
     if not isinstance(fr, dict):
         return {"hold": True, "reason": "frame_required", "missing": "frame", "question": q}
     part = cond_of(fr) or fr
+    scale = part.get("scale") if isinstance(part.get("scale"), dict) else (fr.get("cond") or {}).get("scale") if isinstance(fr.get("cond"), dict) else None
+    if isinstance(scale, dict) and scale.get("dim") in ("height", "width", "depth", "length") and isinstance(scale.get("factor"), (int, float)):
+        return {"question": q, "frame": fr, "kind": "scale", "part": part, "scale": scale}
     if cond_of(fr) and not part.get("parsed") and not part.get("kriya"):
         lemmas = " ".join(l for t in (part.get("tokens") or []) for l in (t.get("lemmas") or [t.get("w")]))
         words = " ".join(str(t.get("w") or "") for t in (part.get("tokens") or []))

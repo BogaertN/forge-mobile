@@ -102,7 +102,7 @@ def _attach_ondevice_sim(payload: dict[str, Any]) -> None:
         from rmc_engine_v1.sim_device import plan as _plan_prop
         question = str(payload.get("question") or "")
         planned = _plan_prop(question, frame, memory=list((payload.get("memory") or {}).get("phone") or []) if isinstance(payload.get("memory"), dict) else [])
-        if not (planned.get("ok") and planned.get("solver") in ("rdkit_wasm", "chemistry_ondevice", "thermal_ondevice", "biology_ondevice", "quantum_ondevice")):
+        if not (planned.get("ok") and planned.get("solver") in ("rdkit_wasm", "chemistry_ondevice", "thermal_ondevice", "biology_ondevice", "quantum_ondevice", "circuits_wasm")):
             return
         wants = True
     if not wants:
@@ -120,7 +120,8 @@ def _attach_ondevice_sim(payload: dict[str, Any]) -> None:
         scene = problem.get("scene") if isinstance(problem.get("scene"), dict) else {}
         named = problem.get("body") or problem.get("substance") or scene.get("body")
         payload["_sim_hold"] = {"reason": problem.get("reason"), "missing": problem.get("missing"),
-                                 "substance": problem.get("substance"), "body": named if not isinstance(named, dict) else (named.get("noun") or named.get("phrase"))}
+                                 "substance": problem.get("substance"), "fluid": problem.get("fluid"),
+                                 "body": named if not isinstance(named, dict) else (named.get("noun") or named.get("phrase"))}
         return
     try:
         run = solve(problem)
@@ -872,21 +873,39 @@ def _run_once(payload: dict[str, Any] | None = None) -> dict[str, Any]:
             gate = dict(gate)
             gate["applied_to_ask"] = False
         hold = payload.get("_sim_hold") if isinstance(payload.get("_sim_hold"), dict) else None
-        if live and not spoken and not reply and hold and hold.get("reason") in ("property_missing", "unknown_body", "altitude_missing", "sequence_missing", "unknown_substance"):
+        if live and not spoken and not reply and hold and hold.get("reason") in ("property_missing", "unknown_body", "unknown_fluid", "altitude_missing", "sequence_missing", "unknown_substance"):
             slot = str(hold.get("missing") or "measured property")
             if hold.get("reason") == "unknown_body" and slot in ("shape", "karma", ""):
                 slot = "shape, dimensions, and mass"
+            if hold.get("reason") == "unknown_body" and slot == "radius":
+                slot = "radius and gravitational parameter"
             if hold.get("reason") == "unknown_substance":
                 slot = "formula and structure"
+            if hold.get("reason") == "unknown_fluid":
+                slot = "density"
             scene = hold.get("scene") if isinstance(hold.get("scene"), dict) else {}
-            named = hold.get("body") or hold.get("substance") or scene.get("body")
+            named = (hold.get("fluid") if hold.get("reason") == "unknown_fluid" else None) or hold.get("body") or hold.get("substance") or scene.get("body")
             if isinstance(named, dict):
                 named = named.get("noun") or named.get("phrase")
             name = str(named or "").strip()
-            reply = "What is the " + slot + ((" of the " + name) if name else "") + "?"
+            if slot == "scene":
+                reply = ("What happened to the " + name + "?") if name else "What happened before that?"
+            else:
+                reply = "What is the " + slot + ((" of the " + name) if name else "") + "?"
             answer_path = "ask"
             gate["disposition"] = "held"
             gate["low_trust_block"] = trust_trace["rule"]
+        if live and not spoken and not reply:
+            from rmc_engine_v1 import question_frame as _qf_unknown
+            frame = _qf_unknown.current() if isinstance(_qf_unknown.current(), dict) else {}
+            names = [str(n).strip() for n in (frame.get("unknown_names") or []) if str(n).strip()]
+            scored = str((echo or {}).get("output_text") or "").strip() if isinstance(echo, dict) else ""
+            if names and not scored and str(frame.get("wh") or "") in ("what", "who"):
+                name = names[0]
+                reply = ("Who is " if str(frame.get("wh") or "") == "who" else "What is ") + name + "?"
+                answer_path = "ask"
+                gate["disposition"] = "held"
+                gate["low_trust_block"] = trust_trace["rule"]
         recall_state = (((artifacts.get("trace_spine") or {}).get("memory_recall") or {}).get("memory_state") or {})
         resonance = recall_state.get("resonance") if isinstance(recall_state, dict) else None
         from rmc_engine_v1.resonance_recall import PACKET_SCHEMA, CITE as RESONANCE_CITE
