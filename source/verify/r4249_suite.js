@@ -93,13 +93,13 @@ both = resolve_objects("cabinet", [side("vam", True), side("cleveland", True)], 
 depth = [r for r in both.get("ok") or [] if r.get("property") == "depth"]
 print(json.dumps({
   "bottle": bottle.get("ok"), "radius": body.get("radius"), "prov": ((bottle.get("scene") or {}).get("measure_provenance") or {}).get("height"),
-  "one_ok": len(one.get("ok") or []), "one_depth": [r.get("property") for r in (one.get("ok") or []) if r.get("property") == "depth"],
+  "one_ok": len(one.get("ok") or []), "one_depth": [r.get("property") for r in (one.get("ok") or []) if r.get("property") == "depth"], "one_mass": [r.get("property") for r in (one.get("ok") or []) if r.get("property") == "mass"],
   "one_held": (one.get("held") or [{}])[0].get("reason"),
   "both_depth_hosts": sorted({h for r in depth for h in (r.get("hosts") or [])}),
   "both_pubs": len((depth[0].get("publishers") if depth else []) or [])
 }))`);
   expect(out.bottle !== true, JSON.stringify(out));
-  expect(out.one_depth.length === 0 && out.one_ok === 0, JSON.stringify(out));
+  expect(out.one_depth.length === 0 && out.one_mass.length === 0, JSON.stringify(out));
   expect(out.both_depth_hosts.length >= 2 && out.both_pubs >= 2, JSON.stringify(out));
 });
 

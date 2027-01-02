@@ -22,7 +22,6 @@ from typing import Any
 PROBLEM = "FORGE-SIM-PROBLEM/v1"
 SCHEMA = "FORGE-SIM-RECEIPT/v1"
 VERSION = "forge-sim-device/4.9.249"
-_DATA: dict[str, Any] | None = None
 _REALIZE_CACHE: dict[str, str] = {}
 _REALIZER: subprocess.Popen[str] | None = None
 
@@ -86,13 +85,6 @@ SOLVERS: dict[str, dict[str, Any]] = {
     "statics_ondevice": {"family": "physics", "runtime": "pyodide", "packages": []},
 }
 HOME_PC = {k for k, v in SOLVERS.items() if v["runtime"] == "home_pc"}
-
-
-def data() -> dict[str, Any]:
-    global _DATA
-    if _DATA is None:
-        _DATA = json.loads(Path(__file__).with_name("sim_data.json").read_text(encoding="utf-8"))
-    return _DATA
 
 
 def _g(x: float, sig: int = 4) -> str:
@@ -230,10 +222,6 @@ def plan(question: str, frame: dict[str, Any] | None = None, facts: list[dict[st
     if not scene.get("ok"):
         from rmc_engine_v1.athena_props import vehicle_concept
         patient = reading.get("patient") or (scene.get("body") if isinstance(scene.get("body"), str) else None)
-        if scene.get("reason") == "application_point_missing" and isinstance(scene.get("body"), dict) and scene.get("surface"):
-            derived = _tip_without_point(scene)
-            if derived:
-                return _problem(q, "statics_ondevice", key, scene=derived)
         return _hold(q, scene.get("reason", "scene_hold"), scene.get("missing", "scene"), scene=scene,
                      vehicle=bool(patient and vehicle_concept(str(patient))))
     solver = "sympy_pyodide" if scene["action"] == "throw" else "mujoco_wasm"
@@ -414,7 +402,6 @@ def _circuit_from_frame(q: str, reading: dict[str, Any], key: str | None) -> dic
 
 
 def _reaction_from_frame(q: str, reading: dict[str, Any], key: str | None) -> dict[str, Any]:
-    D = data()
     names = list(reading.get("substances") or [])
     chem = reading.get("chem") or {}
     if not names:
@@ -969,47 +956,6 @@ def solve(problem: dict[str, Any]) -> dict[str, Any]:
             return measured
         return {"solver": problem["solver"], "error": "not a Python family"}
     return fn(problem)
-
-
-def _tip_without_point(hold: dict[str, Any]) -> dict[str, Any] | None:
-    """When the push point is unstated, the tip law still decides. One outcome if every documented height agrees."""
-    return None
-    from rmc_engine_v1.sim_scene import defaults
-    body = hold.get("body") if isinstance(hold.get("body"), dict) else None
-    surface = hold.get("surface") if isinstance(hold.get("surface"), dict) else None
-    if not body or not surface or body.get("shape") == "sphere":
-        return None
-    if push_half(body) is None or not body.get("height"):
-        return None
-    points = defaults()["points"]
-    seen = set()
-    checks = []
-    for name, fraction in points.items():
-        if fraction in seen:
-            continue
-        seen.add(fraction)
-        scene = {
-            "action": "push", "body": body, "surface": surface,
-            "gravity": hold.get("gravity") or defaults()["gravity"],
-            "point": {"name": name, "fraction": fraction, "source": "physical_defaults.points"},
-            "push": dict(defaults()["push"]),
-            "push_reference_mu": defaults()["surfaces"][defaults()["default_surface"]],
-        }
-        if hold.get("slope_deg") is not None:
-            scene["slope_deg"] = hold["slope_deg"]
-        chk = tip_check(scene)
-        if not chk or not chk.get("outcome"):
-            return None
-        checks.append({"point": name, "fraction": fraction, "outcome": chk["outcome"], "measurements": chk.get("measurements") or {}, "slope": chk.get("slope")})
-    if not checks:
-        return None
-    outcomes = {row["outcome"] for row in checks}
-    h_crit = (checks[0].get("measurements") or {}).get("critical_push_height_m")
-    return {
-        "action": "push", "body": body, "surface": surface, "gravity": hold.get("gravity"),
-        "question": hold.get("question"), "point_stated": False,
-        "tip_law": {"critical_push_height_m": h_crit, "checks": checks, "outcomes": sorted(outcomes)},
-    }
 
 
 def _solve_statics(problem: dict[str, Any]) -> dict[str, Any]:

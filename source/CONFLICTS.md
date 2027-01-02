@@ -4,7 +4,7 @@
 
 **Where:** An ask reply is shown even though it is not an admitted fact. A lifted measure does not leave a relative copula that swallows the push point. GBIF vernacular search can supply the second bird publisher. C_min stays 0.87.
 
-**Resolution:** Zorland asks what Zorland is. The counterfactual asks what happened to the crate. The crate ask names the crate. A heron definition from WordNet and GBIF speaks.
+**Resolution:** Zorland asks what Zorland is. The counterfactual asks what happened to the crate. The crate ask names the crate. A heron definition from WordNet and GBIF speaks. A cabinet mass is asked unless two publishers or a measured receipt give it. A push point is the lexicon extreme of the body, and standard gravity stays the cited CODATA record.
 
 ## v4.9.310 — Held-out gaps ask, and in-code value tables leave the answer path (Nic, 2 Jan 2027)
 
