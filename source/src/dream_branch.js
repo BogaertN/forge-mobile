@@ -996,7 +996,7 @@
       const used = [];
       const sentences = [];
       order.forEach(frame => {
-        if (!frame || used.indexOf(frame.text) >= 0 || sentences.length >= 8) return;
+        if (!frame || used.indexOf(frame.text) >= 0 || sentences.length >= 6) return;
         const line = realizeFrame(topic, frame);
         if (!line) return;
         used.push(frame.text);
