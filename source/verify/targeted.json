@@ -2,7 +2,6 @@
   "ruling": "Nic dropped the full release.sh gate on 2026-10-21 (4:49 PM): targeted suites for the touched files only",
   "release": "4.9.307",
   "suites": [
-    "live_regression_suite.js",
     "r4249_suite.js",
     "ask_contract.js",
     "r4250_suite.js",
@@ -180,6 +179,7 @@
     "entity_suite.js",
     "evhonest_suite.js",
     "honesty_suite.js",
-    "archives_suite.js"
+    "archives_suite.js",
+    "live_regression_suite.js"
   ]
 }
