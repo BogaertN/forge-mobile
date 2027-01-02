@@ -85,9 +85,23 @@
     const kept = [];
     for (let i = 0; i < keep.length; i++) {
       const next = String(keep[i + 1] || '').toLowerCase();
-      if (String(keep[i]).toLowerCase() === 'and' && (next === 'and' || ['near', 'on', 'at', 'across', 'along', 'onto', 'in'].indexOf(next) >= 0)) continue;
+      if (String(keep[i]).toLowerCase() === 'and' && (next === 'and' || next === '' || ['near', 'on', 'at', 'across', 'along', 'onto', 'in'].indexOf(next) >= 0)) continue;
       kept.push(keep[i]);
     }
+    /* A relative copula whose only predicate was a lifted measure is not a predicate. "that is at the top" would otherwise attach the push point to the noun. */
+    const trimmed = [];
+    for (let i = 0; i < kept.length; i++) {
+      const w = String(kept[i] || '').toLowerCase();
+      const cop = String(kept[i + 1] || '').toLowerCase();
+      const after = String(kept[i + 2] || '').toLowerCase();
+      if ((w === 'that' || w === 'which' || w === 'who') && (cop === 'is' || cop === 'are' || cop === 'was' || cop === 'were') && (!after || ['near', 'on', 'at', 'across', 'along', 'onto', 'in', 'and'].indexOf(after) >= 0)) {
+        i += 1;
+        continue;
+      }
+      trimmed.push(kept[i]);
+    }
+    kept.length = 0;
+    for (let i = 0; i < trimmed.length; i++) kept.push(trimmed[i]);
     return { text: kept.join(' ').replace(/\s+/g, ' ').trim(), stated };
   }
   function expandMeasures(s) {

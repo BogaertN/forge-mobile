@@ -240,6 +240,7 @@ function askText(p, again) {
     const lead = again ? 'I still need that. ' : '';
     const kind = kindQuestion(kindHead(p));
     if (p.ask_kind || p.missing === 'kind') return lead + kind;
+    if (p.missing === 'scene') return lead + (p.word && !pronoun(p.word) ? 'What happened to the ' + p.word + '?' : 'What happened before that?');
     if (p.missing) return lead + 'What is the ' + p.missing + (p.word && !pronoun(p.word) ? ' of the ' + p.word : '') + '?';
     return lead + (kind ? kind + ' ' : '') + 'Name the kind, or give the mass and the size.';
   }

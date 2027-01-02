@@ -927,6 +927,27 @@
     } finally { if (timer) clearTimeout(timer); }
   }
   function stripTags(s) { return String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
+  async function gbifVernacular(topic) {
+    const want = String(topic || '').trim().toLowerCase();
+    if (!want) return '';
+    const raw = await fetchText('https://api.gbif.org/v1/species/search?q=' + encodeURIComponent(want) + '&qField=VERNACULAR&limit=20');
+    const rows = (JSON.parse(raw).results) || [];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i] || {};
+      const names = row.vernacularNames || [];
+      let named = false;
+      for (let j = 0; j < names.length; j++) {
+        const lang = String((names[j] && names[j].language) || '').toLowerCase();
+        const label = String((names[j] && names[j].vernacularName) || '').toLowerCase();
+        if ((lang === 'eng' || lang === 'en') && (label === want || label === want + 's')) named = true;
+      }
+      if (!named) continue;
+      const klass = String(row.class || '');
+      if (klass === 'Aves') return want.charAt(0).toUpperCase() + want.slice(1) + ' is a bird.';
+      if (row.canonicalName) return want.charAt(0).toUpperCase() + want.slice(1) + ' is a ' + String(row.rank || 'taxon').toLowerCase() + ', ' + row.canonicalName + '.';
+    }
+    return '';
+  }
   async function openDocuments(topic) {
     const label = topic.charAt(0).toUpperCase() + topic.slice(1);
     const jobs = [
@@ -967,7 +988,8 @@
       const [sid, publisher, lineage, counts, url, read] = job;
       queried.push(sid);
       try {
-        const text = read(await fetchText(url));
+        let text = read(await fetchText(url));
+        if (!text && sid === 'gbif') text = await gbifVernacular(topic);
         const kind = root.KQFrame && KQFrame.kindSentence ? KQFrame.kindSentence(topic, text, root.forge) : '';
         const spoken = kind || text;
         if (spoken && spoken.toLowerCase().indexOf(topic) >= 0) docs.push({ text: spoken, publisher: publisher, source_id: sid, lineage: lineage, counts: counts, asked: 'What is a ' + topic + '?', url: url });
