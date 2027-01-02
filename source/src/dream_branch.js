@@ -834,14 +834,206 @@
     return { sentences: best.sentences, question: best.question || question, verb: best.verb || '', medium: null, branch: best.id, score: best.score, paragraphs: paragraphOf(best.sentences) };
   }
   let lastStory = null;
+  function headOf(np) {
+    if (!np) return '';
+    if (np.head) return Array.isArray(np.head) ? String(np.head[0] || '') : String(np.head);
+    if (np.conj && np.conj[0]) return headOf(np.conj[0]);
+    return String(np.text || '').toLowerCase().split(/[^a-z]+/).filter(Boolean)[0] || '';
+  }
+  function frameFromClause(topic, text, clause, row) {
+    const verb = String((clause && ((clause.verb && clause.verb.lemma) || clause.kriya)) || '').toLowerCase();
+    if (!verb) return null;
+    const agent = headOf(clause.kartr || clause.subj) || String(topic || '');
+    const patient = headOf(clause.karma || (clause.roles && clause.roles.karma));
+    const adjuncts = (clause.adj || clause.adjuncts || []).filter(Boolean);
+    let location = '';
+    let time = '';
+    let prep = '';
+    adjuncts.forEach(adj => {
+      const role = String(adj.role || '');
+      const noun = headOf(adj.np);
+      if (!noun || /^(non-stop|about|nonstop)$/.test(noun)) return;
+      if (role === 'kala' || adj.prep === 'during' || /^(spring|summer|autumn|winter|night|day|morning|evening)$/.test(noun)) time = noun;
+      else if (adj.prep === 'to' || adj.prep === 'from') { location = noun; prep = adj.prep; }
+      else if (!location) { location = noun; prep = adj.prep || 'in'; }
+    });
+    if (!patient) {
+      const on = adjuncts.find(adj => adj && (adj.prep === 'on' || adj.prep === 'of') && headOf(adj.np));
+      if (on && /^(feed|eat|prey|hunt)$/.test(verb)) location = location || '';
+    }
+    const food = (!patient && adjuncts.find(adj => adj && adj.prep === 'on' && headOf(adj.np))) ? headOf(adjuncts.find(adj => adj.prep === 'on').np) : patient;
+    if (!location && /^(live|dwell|inhabit|frequent)$/.test(verb) && (food || patient)) {
+      location = food || patient;
+      prep = 'in';
+    }
+    let kind = 'event';
+    if (/^(live|dwell|inhabit|occur|frequent)$/.test(verb) && (location || food || patient)) kind = 'habitat';
+    else if (/^(eat|feed)$/.test(verb) && food) kind = 'diet';
+    else if (verb === 'prey' || verb === 'hunt') kind = agent && agent !== topic && agent !== topic + 's' ? 'conflict' : 'diet';
+    else if (/^(migrate|move)$/.test(verb)) kind = 'migration';
+    if (kind === 'migration' && !location && food) location = food;
+    else if (/^(nest|breed)$/.test(verb)) kind = 'breeding';
+    return {
+      text: String(text || ''),
+      agent: agent,
+      action: verb,
+      patient: food || patient || '',
+      location: location,
+      prep: prep || 'in',
+      time: time,
+      kind: kind,
+      fact: !!(row && row.fact === true && row.admitted === true),
+      single_source: !(row && row.admitted === true),
+      imagery: !(row && row.admitted === true)
+    };
+  }
+  function simplifySentences(topic, text, forge) {
+    const name = String(topic || '').toLowerCase();
+    const lex = forge && forge.lexicon;
+    let raw = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/\b\d[\d,]*(?:\.\d+)?\s*(?:km|mi|m|days?)?\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (!name || !raw) return [];
+    if (raw.toLowerCase().indexOf(name) < 0 && !/^(they|it|these|those|their)\b/i.test(raw) && !/\bdiet consists of\b/i.test(raw)) return [];
+    const diet = raw.match(/\bdiet consists of (.+)$/i);
+    if (diet) return ['A ' + name + ' feeds on ' + diet[1].replace(/[.]+$/, '')];
+    if (/^their\b/i.test(raw)) raw = 'A ' + name + raw.slice(5);
+    const plural = new RegExp('^(?:the\\s+)?' + name + 's\\b', 'i');
+    if (plural.test(raw)) {
+      raw = raw.replace(plural, 'A ' + name);
+      raw = raw.replace(new RegExp('^(A ' + name + '\\s+(?:usually\\s+)?)([a-z]+)\\b', 'i'), (all, lead, verb) => {
+        const G = grammar();
+        const third = G && G.inflect ? G.inflect(verb, 'pres3') : '';
+        return lead + (third || verb);
+      });
+    }
+    raw = raw.replace(new RegExp('^(?:the\\s+)?' + name + '\\b', 'i'), (/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name);
+    raw = raw.replace(new RegExp('\\b(?:a|an|the)\\s+(?:male|female|young)\\s+(?:[a-z-]+\\s+){0,3}' + name + '\\b', 'i'), (/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name);
+    const said = raw.match(new RegExp(name + '\\b[\\s\\S]{0,48}?\\b(fly|flies|flew|migrate|migrates|migrated|nest|nests|nested|feed|feeds|fed|wade|wades|waded)\\b([\\s\\S]*)$', 'i'));
+    if (said) raw = ((/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name + ' ' + said[1] + said[2]).split(',')[0];
+    const parts = raw.split(/,\s+(?=[a-z]+ing\b)|\s+and\s+(?=(?:[a-z]+ing|feed|feeds|live|lives|breed|breeds|migrate|migrates|nest|nests|eat|eats|wade|wades|hunt|hunts|prey|preys|frequent|frequents)\b)/i);
+    return parts.map(part => {
+      let piece = part.trim().replace(/[.]+$/, '');
+      const ing = piece.match(/^([a-z]+)ing\b(.*)$/i);
+      const bare = piece.match(/^(feed|live|breed|migrate|nest|eat|wade|hunt|prey|frequent)(s)?\b(.*)$/i);
+      if (ing) {
+        const stem = ingStem(ing[1] + 'ing', lex) || (ing[1] + ( /e$/.test(ing[1]) ? '' : 'e'));
+        piece = 'A ' + name + ' ' + stem + 's' + ing[2];
+      } else if (bare) {
+        const G = grammar();
+        const third = G && G.inflect ? G.inflect(bare[1].toLowerCase(), 'pres3') : bare[1];
+        piece = 'A ' + name + ' ' + third + bare[3];
+      }
+      return piece;
+    }).filter(piece => piece.split(/\s+/).length >= 3);
+  }
+  function framesOf(topic, clauses, forge) {
+    const Q = isNode ? require('./qframe.js') : root.KQFrame;
+    const frames = [];
+    (clauses || []).forEach(row => {
+      const text = String(row && row.text || row || '').trim();
+      if (!text) return;
+      const variants = [text].concat(simplifySentences(topic, text, forge));
+      variants.forEach(variant => {
+        let clause = null;
+        try { clause = Q && Q.clause ? Q.clause(variant, forge) : null; } catch (e) { clause = null; }
+        const bits = clause && clause.sentences ? clause.sentences : [clause];
+        bits.forEach(bit => {
+          if (!bit || bit.parsed === false) return;
+          const frame = frameFromClause(String(topic || '').toLowerCase(), variant, bit, row);
+          if (!frame || /^(be|have|tend|distinguish|can|consist)$/.test(frame.action)) return;
+          if (frame.kind === 'event' && !frame.location && !frame.patient && !frame.time) return;
+          if (frames.every(old => old.text !== frame.text && !(old.action === frame.action && old.location === frame.location && old.patient === frame.patient))) frames.push(frame);
+        });
+      });
+    });
+    return frames;
+  }
+  function realizeFrame(topic, frame) {
+    const head = wordsOf(topic);
+    if (!head.length || !frame || !frame.action) return '';
+    const past = { tense: 'past', pol: 'pos', mod: 'asserted' };
+    const place = noun => {
+      if (!noun) return null;
+      if (/^[A-Z]/.test(noun) || noun === 'Africa') return { propn: noun };
+      return { det: 'the', head: [noun] };
+    };
+    if (frame.kind === 'conflict' && frame.agent && frame.agent !== topic) {
+      return say({
+        subj: { det: 'a', head: [frame.agent] },
+        verb: Object.assign({ lemma: frame.action }, past),
+        adj: [{ prep: 'on', np: { det: 'the', head: head } }]
+      });
+    }
+    const clause = { subj: { det: 'the', head: head }, verb: Object.assign({ lemma: frame.action }, past) };
+    if (frame.kind === 'diet' && frame.patient) {
+      if (frame.action === 'feed') clause.adj = [{ prep: 'on', np: { det: 'the', head: [frame.patient] } }];
+      else clause.roles = { karma: { det: 'a', head: [frame.patient] } };
+    } else if (frame.kind === 'habitat' && (frame.location || frame.patient)) {
+      if (frame.action === 'frequent') clause.roles = { karma: { det: 'the', head: [frame.location || frame.patient] } };
+      else clause.adj = [{ prep: frame.prep || 'in', np: place(frame.location || frame.patient) }];
+      if (frame.time) clause.adj = (clause.adj || []).concat([{ prep: 'during', np: { head: [frame.time] } }]);
+    } else {
+      if (frame.patient && frame.patient !== frame.location && !/^(south|north|east|west)$/.test(frame.patient)) clause.roles = { karma: { det: 'a', head: [frame.patient] } };
+      const adj = [];
+      if (frame.location) adj.push({ prep: /^(south|north|east|west)$/.test(frame.location) ? 'to' : (frame.prep || 'in'), np: /^(south|north|east|west)$/.test(frame.location) ? { det: 'the', head: [frame.location] } : place(frame.location) });
+      if (frame.time) adj.push({ prep: 'during', np: { head: [frame.time] } });
+      if (adj.length) clause.adj = adj;
+    }
+    if (frame.time && frame.kind === 'diet') clause.adj = (clause.adj || []).concat([{ prep: 'during', np: { head: [frame.time] } }]);
+    return say(clause);
+  }
+  function scenePlan(topic, clauses, forge, frames) {
+    const rows = (frames && frames.length) ? frames : framesOf(topic, clauses, forge);
+    if (!rows.length) return eventPlan(topic, clauses, forge);
+    const lex = forge && forge.lexicon;
+    const habitat = rows.filter(frame => frame.kind === 'habitat' || (frame.location && /^(live|dwell|inhabit)$/.test(frame.action)));
+    const diet = rows.filter(frame => frame.kind === 'diet');
+    const breeding = rows.filter(frame => frame.kind === 'breeding' || frame.kind === 'migration');
+    const conflict = rows.filter(frame => frame.kind === 'conflict');
+    const events = rows.filter(frame => frame.kind === 'event' && frame.action !== 'consist' && (verbMotion(lex, frame.action) || frame.patient || frame.location));
+    const orders = [
+      habitat.slice(0, 1).concat(breeding.slice(0, 1), diet.slice(0, 1), conflict.slice(0, 1), events, habitat.slice(1), breeding.slice(1), diet.slice(1), conflict.slice(1)),
+      habitat.concat(diet, events, breeding, conflict),
+      habitat.concat(events, diet, conflict, breeding)
+    ];
+    const branches = [];
+    orders.forEach((order, oi) => {
+      const used = [];
+      const sentences = [];
+      order.forEach(frame => {
+        if (!frame || used.indexOf(frame.text) >= 0 || sentences.length >= 3) return;
+        const line = realizeFrame(topic, frame);
+        if (!line) return;
+        used.push(frame.text);
+        sentences.push(line);
+      });
+      const kept = consistentLines(sentences, lex);
+      if (kept.length < 3) return;
+      let chain = 1;
+      for (let i = 1; i < order.length; i++) {
+        const prev = order[i - 1];
+        const cur = order[i];
+        if (prev && cur && (prev.location && prev.location === cur.location || prev.patient && prev.patient === cur.patient || prev.kind !== cur.kind)) chain += 1;
+      }
+      const score = kept.length + chain * 3 + (habitat.length ? 2 : 0) + (diet.length ? 2 : 0) + (conflict.length ? 2 : 0);
+      branches.push({ id: 's' + oi, sentences: kept, score: score, used: used, frames: order, question: '' });
+    });
+    branches.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+    const best = branches[0];
+    if (!best) return eventPlan(topic, clauses, forge);
+    const fluid = rows.map(frame => frame.location).find(name => liquidNoun(lex, name));
+    const question = fluid ? 'What happens if I put the ' + wordsOf(topic).join(' ') + ' in the ' + fluid + '?' : '';
+    lastStory = { topic: topic, clauses: clauses, forge: forge, frames: rows, branch: { sentences: best.sentences, used: best.used.concat(rows.map(frame => frame.action)), neighboursUsed: [], question: question }, verbs: rows.map(frame => frame.action), neighbours: sisters(lex, topic, 4) };
+    return { sentences: best.sentences, question: question, verb: (best.frames[0] && best.frames[0].action) || '', medium: null, branch: best.id, score: best.score, paragraphs: paragraphOf(best.sentences), frames: rows };
+  }
   function paragraphOf(sentences) {
     const rows = (sentences || []).filter(Boolean);
     if (rows.length <= 2) return rows.length ? [rows.join(' ')] : [];
-    const cut = Math.max(1, Math.ceil(rows.length / 3));
-    return [rows.slice(0, cut).join(' '), rows.slice(cut, cut * 2).join(' '), rows.slice(cut * 2).join(' ')].filter(Boolean);
+    const first = Math.max(1, Math.floor(rows.length / 3));
+    const second = Math.max(first + 1, Math.floor((rows.length * 2) / 3));
+    return [rows.slice(0, first).join(' '), rows.slice(first, second).join(' '), rows.slice(second).join(' ')].filter(Boolean);
   }
   function continueStory(topic, clauses, forge, sims) {
-    const prior = lastStory && (!topic || lastStory.topic === topic) ? { topic: lastStory.topic, clauses: lastStory.clauses, forge: lastStory.forge, branch: { sentences: (lastStory.branch.sentences || []).slice(), used: (lastStory.branch.used || []).slice(), neighboursUsed: (lastStory.branch.neighboursUsed || []).slice(), question: lastStory.branch.question }, verbs: (lastStory.verbs || []).slice(), neighbours: (lastStory.neighbours || []).slice() } : null;
+    const prior = lastStory && (!topic || lastStory.topic === topic) ? { topic: lastStory.topic, clauses: lastStory.clauses, forge: lastStory.forge, frames: (lastStory.frames || []).slice(), branch: { sentences: (lastStory.branch.sentences || []).slice(), used: (lastStory.branch.used || []).slice(), neighboursUsed: (lastStory.branch.neighboursUsed || []).slice(), question: lastStory.branch.question }, verbs: (lastStory.verbs || []).slice(), neighbours: (lastStory.neighbours || []).slice() } : null;
     const plan = eventPlan(topic || (prior && prior.topic), clauses || (prior && prior.clauses) || [], forge || (prior && prior.forge));
     if (!prior || !prior.branch) return plan;
     const next = [];
@@ -852,6 +1044,11 @@
         if (text && next.indexOf(text) < 0 && !(prior.branch.sentences || []).some(old => old === text)) next.push(text);
       });
     });
+    const unusedFrames = ((prior.frames || lastStory && lastStory.frames) || []).filter(frame => frame && (prior.branch.used || []).indexOf(frame.text) < 0);
+    if (!next.length && unusedFrames.length) {
+      const line = realizeFrame(topic || prior.topic, unusedFrames[0]);
+      if (line) next.push(line);
+    }
     const unused = (prior.verbs || []).filter(verb => (prior.branch.used || []).indexOf(verb) < 0);
     if (!next.length && unused.length) {
       const head = wordsOf(topic || prior.topic);
@@ -867,14 +1064,14 @@
       else if (/\bate\b/.test(last)) line = say({ subj: { pron3: 'it', feats: { p: 3, n: 'sg', g: 'n' } }, verb: { lemma: 'swim', tense: 'past', pol: 'pos', mod: 'asserted' }, adj: [{ prep: 'on', np: { det: 'the', head: ['water'] } }] });
       if (line) next.push(line);
     }
-    if (!next.length) {
+    if (!next.length && !(prior.frames && prior.frames.length)) {
       const seen = {};
       (prior.branch.neighboursUsed || []).forEach(name => { seen[name] = 1; });
       const neighbour = (prior.neighbours || []).find(name => name && !seen[name]);
       if (neighbour) next.push(say({ subj: { pron3: 'it', feats: { p: 3, n: 'sg', g: 'n' } }, verb: { lemma: 'meet', tense: 'past', pol: 'pos', mod: 'asserted' }, roles: { karma: { det: 'a', head: [neighbour] } } }));
     }
     const sentences = (prior.branch.sentences || []).concat(consistentLines(next, lex));
-    lastStory = { topic: plan.topic || topic, clauses: clauses, forge: forge, branch: { sentences: sentences, used: (prior.branch.used || []).concat(unused.slice(0, 1)), neighboursUsed: (prior.branch.neighboursUsed || []).concat(next.length ? [(prior.neighbours || []).find(name => next.join(' ').indexOf(name) >= 0) || ''] : []).filter(Boolean), question: plan.question }, verbs: prior.verbs, neighbours: prior.neighbours };
+    lastStory = { topic: plan.topic || topic, clauses: clauses, forge: forge, frames: prior.frames || [], branch: { sentences: sentences, used: (prior.branch.used || []).concat(unusedFrames.slice(0, 1).map(frame => frame.text)).concat(unused.slice(0, 1)), neighboursUsed: (prior.branch.neighboursUsed || []).concat(next.length ? [(prior.neighbours || []).find(name => next.join(' ').indexOf(name) >= 0) || ''] : []).filter(Boolean), question: plan.question }, verbs: prior.verbs, neighbours: prior.neighbours };
     return { sentences: sentences, question: plan.question, verb: plan.verb, medium: null, branch: plan.branch, paragraphs: paragraphOf(sentences) };
   }
   function narrate(topic, found, clauses) {
@@ -949,6 +1146,6 @@
     const lex = forge && forge.lexicon ? forge.lexicon : (!isNode && root.forge && root.forge.lexicon);
     return sisters(lex, topic, limit || 4);
   }
-  const api = { search: search, points: points, questions: questions, consider: consider, imagine: imagine, narrate: narrate, prose: prose, eventPlan: eventPlan, continueStory: continueStory, storyTopic: storyTopic, neighbours: neighbours, resolve: resolve, readExplorer: readExplorer };
+  const api = { search: search, points: points, questions: questions, consider: consider, imagine: imagine, narrate: narrate, prose: prose, eventPlan: eventPlan, scenePlan: scenePlan, framesOf: framesOf, continueStory: continueStory, storyTopic: storyTopic, neighbours: neighbours, resolve: resolve, readExplorer: readExplorer };
   if (isNode) module.exports = api; else root.KDreamBranch = api;
 })(typeof self !== 'undefined' ? self : this);

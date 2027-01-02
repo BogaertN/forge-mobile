@@ -725,17 +725,119 @@
     } catch (e) { /* the quantity sources are recorded by their absence */ }
     return rows;
   }
+  function aboutTopic(topic, sentence) {
+    const want = String(topic || '').toLowerCase();
+    const text = String(sentence || '').toLowerCase();
+    if (!want || !text) return false;
+    if (text.indexOf(want) >= 0) return true;
+    return /^(they|it|these|those|their|some|many|most)\b/.test(text);
+  }
+  function rewriteTopic(topic, sentence) {
+    const label = String(topic || '');
+    const text = String(sentence || '').trim();
+    if (/^(they|these|those)\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + 's' + text.slice(text.indexOf(' '));
+    if (/^it\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(2);
+    if (/^their\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(5);
+    return text;
+  }
+  function sectionWanted(title) {
+    return /distribution|habitat|migration|movement|behaviour|behavior|feeding|diet|breeding|ecology|reproduction|range|nest|biology/.test(String(title || '').toLowerCase());
+  }
   async function topicSentences(topic) {
     const title = String(topic || '');
     if (!title) return [];
-    const url = 'https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exintro=1&redirects=1&format=json&origin=*&titles=' + encodeURIComponent(title.charAt(0).toUpperCase() + title.slice(1));
+    const url = 'https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&origin=*&titles=' + encodeURIComponent(title.charAt(0).toUpperCase() + title.slice(1));
     try {
       const data = JSON.parse(await fetchText(url));
       const pages = data && data.query && data.query.pages || {};
       const page = Object.keys(pages).map(k => pages[k])[0] || {};
-      const want = title.toLowerCase();
-      return String(page.extract || '').split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(s => s && s.toLowerCase().indexOf(want) >= 0).slice(0, 6);
+      const lines = String(page.extract || '').split(/\n+/);
+      const kept = [];
+      let section = 'lead';
+      let take = true;
+      for (let i = 0; i < lines.length && kept.length < 24; i++) {
+        const line = String(lines[i] || '').trim();
+        if (!line) continue;
+        if (/^==/.test(line)) {
+          section = line.replace(/=/g, '').trim().toLowerCase();
+          take = section === 'lead' || sectionWanted(section);
+          continue;
+        }
+        if (!take) continue;
+        const parts = line.split(/(?<=[.!?])\s+/);
+        for (let p = 0; p < parts.length && kept.length < 24; p++) {
+          const raw = parts[p].trim();
+          if (raw.length < 24) continue;
+          if (!aboutTopic(title, raw) && section === 'lead') continue;
+          if (!aboutTopic(title, raw) && !/^(they|it|these|those|some|many|most)\b/i.test(raw)) continue;
+          const spoken = rewriteTopic(title, raw);
+          if (kept.indexOf(spoken) < 0) kept.push(spoken);
+        }
+      }
+      return kept;
     } catch (e) { return []; }
+  }
+  async function taxonHit(name) {
+    const raw = await fetchText('https://www.wikidata.org/w/api.php?action=wbsearchentities&language=en&format=json&limit=8&type=item&origin=*&search=' + encodeURIComponent(name));
+    const hits = (JSON.parse(raw).search) || [];
+    const want = String(name || '').toLowerCase();
+    return hits.find(h => h && /bird|species|genus|family|taxon|animal/i.test(String(h.description || '')))
+      || hits.find(h => h && String(h.label || '').toLowerCase() === want)
+      || null;
+  }
+  async function entityLabel(qid) {
+    if (!qid) return '';
+    const raw = await fetchText('https://www.wikidata.org/w/api.php?action=wbgetentities&ids=' + encodeURIComponent(qid) + '&props=labels&languages=en&format=json&origin=*');
+    return String(((((JSON.parse(raw).entities || {})[qid] || {}).labels || {}).en || {}).value || '');
+  }
+  async function traitSentences(topic) {
+    const label = String(topic || '');
+    const out = [];
+    let scientific = '';
+    try {
+      const hit = await taxonHit(label);
+      if (hit && hit.id) {
+        const raw = await fetchText('https://www.wikidata.org/w/api.php?action=wbgetentities&ids=' + encodeURIComponent(hit.id) + '&props=claims&format=json&origin=*');
+        const claims = ((((JSON.parse(raw).entities || {})[hit.id] || {}).claims) || {});
+        scientific = String(((((claims.P225 || [])[0] || {}).mainsnak || {}).datavalue || {}).value || '');
+        const props = { P2974: 'lives in', P1034: 'feeds on', P183: 'lives in', P2283: 'uses' };
+        for (const pid of Object.keys(props)) {
+          for (const claim of (claims[pid] || []).slice(0, 3)) {
+            const id = ((((claim || {}).mainsnak || {}).datavalue || {}).value || {}).id;
+            const name = id ? await entityLabel(id) : '';
+            if (name) out.push(label.charAt(0).toUpperCase() + label.slice(1) + ' ' + props[pid] + ' ' + name + '.');
+          }
+        }
+      }
+    } catch (e) { /* Wikidata traits stay absent */ }
+    const query = scientific || label;
+    try {
+      const match = JSON.parse(await fetchText('https://api.gbif.org/v1/species/match?verbose=false&name=' + encodeURIComponent(query)));
+      if (match && match.usageKey && Number(match.confidence || 0) >= 80) {
+        const desc = JSON.parse(await fetchText('https://api.gbif.org/v1/species/' + encodeURIComponent(match.usageKey) + '/descriptions'));
+        ((desc && desc.results) || []).slice(0, 4).forEach(row => {
+          String(row && row.description || '').split(/(?<=[.!?])\s+/).forEach(s => {
+            const spoken = rewriteTopic(label, s.trim());
+            if (spoken.length > 24 && aboutTopic(label, spoken) && out.indexOf(spoken) < 0) out.push(spoken);
+          });
+        });
+      }
+    } catch (e) { /* GBIF descriptions stay absent */ }
+    try {
+      const search = JSON.parse(await fetchText('https://eol.org/api/search/1.0.json?page=1&q=' + encodeURIComponent(query)));
+      const hit = ((search && search.results) || [])[0];
+      if (hit && hit.id) {
+        const page = JSON.parse(await fetchText('https://eol.org/api/pages/1.0/' + encodeURIComponent(hit.id) + '.json?details=true&common_names=false'));
+        const objects = (((page || {}).taxonConcept || {}).dataObjects) || [];
+        objects.slice(0, 6).forEach(row => {
+          String(row && (row.description || row.title) || '').replace(/<[^>]+>/g, ' ').split(/(?<=[.!?])\s+/).forEach(s => {
+            const spoken = rewriteTopic(label, s.trim());
+            if (spoken.length > 24 && aboutTopic(label, spoken) && out.indexOf(spoken) < 0) out.push(spoken);
+          });
+        });
+      }
+    } catch (e) { /* EOL traits stay absent */ }
+    return out.slice(0, 16);
   }
   async function fetchText(url) {
     const ctl = root.AbortController ? new AbortController() : null;
@@ -816,6 +918,10 @@
     let openLines = [];
     try { fetched = await openDocuments(topic); } catch (e) { fetched = { docs: [], queried: ['oewn'] }; }
     try { openLines = await topicSentences(topic); } catch (e) { openLines = []; }
+    try {
+      const traits = await traitSentences(topic);
+      traits.forEach(text => { if (openLines.indexOf(text) < 0) openLines.push(text); });
+    } catch (e) { /* trait sources stay absent */ }
     const sense = chooseSense(topic, question || (frame && frame.text) || '', (fetched.docs || []).map(d => d.text));
     const glosses = sense && root.KQFrame && KQFrame.glossClauses ? KQFrame.glossClauses(topic, sense.gloss, root.forge) : [];
     const docs = (fetched.docs || []).slice();
@@ -829,6 +935,9 @@
         if (root.KClauseFit) got.clauses = KClauseFit.fitList(topic, got.clauses, root.forge, sense);
         got.gloss_lines = glosses.map(text => ({ text: text, single_source: true, fact: false, admitted: false }));
         got.open_lines = openLines;
+        try {
+          if (root.KDreamBranch && KDreamBranch.framesOf) got.frames = KDreamBranch.framesOf(topic, (got.clauses || []).concat(openLines.map(text => ({ text: text, open: true, single_source: true, fact: false }))), root.forge);
+        } catch (e) { got.frames = []; }
         try {
           const Dream = root.KDreamBranch, Mech = root.KMechanisms;
           if (Dream && Dream.imagine && Mech && Mech.admitted) {
@@ -846,7 +955,9 @@
       const Dream = root.KDreamBranch, Mech = root.KMechanisms;
       if (Dream && Dream.imagine && Mech && Mech.admitted) imagined = Dream.imagine(topic, Mech.admitted(), fitted);
     } catch (e) { imagined = null; }
-    return { topic: topic, atoms: [], queried: fetched.queried || ['oewn'], admitted: 0, single: fitted.length, clauses: fitted, open_lines: openLines, imagined: imagined && imagined.story ? imagined : null, calls_llm: false, supabase_write: false, creative_persisted: false };
+    let frames = [];
+    try { if (root.KDreamBranch && KDreamBranch.framesOf) frames = KDreamBranch.framesOf(topic, fitted.concat(openLines.map(text => ({ text: text, open: true, single_source: true, fact: false }))), root.forge); } catch (e) { frames = []; }
+    return { topic: topic, atoms: [], queried: fetched.queried || ['oewn'], admitted: 0, single: fitted.length, clauses: fitted, open_lines: openLines, frames: frames, imagined: imagined && imagined.story ? imagined : null, calls_llm: false, supabase_write: false, creative_persisted: false };
   }
   async function prepareCreative(memory, question, frame) {
     /* Scene questions from the cited clauses, then the same on-page plan/solve/WASM path a factual sim uses.
