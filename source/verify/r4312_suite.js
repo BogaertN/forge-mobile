@@ -1,4 +1,4 @@
-/* 4.9.307: a mechanism receipt is phase-placed and weighed by its gate, and a story keeps its pronoun. */
+/* 4.9.308: a mechanism receipt is phase-placed and weighed by its gate, and a story keeps its pronoun. */
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
@@ -72,7 +72,7 @@ T('a learned row is admitted only through the RSOC and MEA gate', () => {
   const held = Gate.admit({ id: 'law-held', expression: 'V/R' }, { support: false, counterexample: false });
   expect(ok.ok === true && ok.packet && ok.rsoc && ok.rsoc.selected === 'admit' && ok.mea && ok.mea.hard_gate_passed === true && ok.fact === false, JSON.stringify({ ok: ok.ok, selected: ok.rsoc && ok.rsoc.selected }));
   expect(held.ok === false, JSON.stringify(held));
-  expect(read('VERSION').trim() === '4.9.307', 'VERSION');
+  expect(read('VERSION').trim() === '4.9.308', 'VERSION');
 });
 
 if (require.main === module) {

@@ -1,5 +1,5 @@
 {
-  "version": "4.9.307",
+  "version": "4.9.308",
   "features": [
     {
       "id": "A-01",
@@ -4488,10 +4488,10 @@
       "id": "R4313-WORD-PLAN",
       "name": "Clause splits and simulator plans read words",
       "claim": "Partial",
-      "note": "4.9.307: a concessive or causal sentence splits by its words. A simulator plan reads the frame. A sense is chosen by resonance with the clause.",
+      "note": "4.9.308: a concessive or causal sentence splits by its words. A simulator plan reads the frame. A sense is chosen by resonance with the clause.",
       "proof": [
         "verify/r4313_suite.js",
-        "CONFLICTS.md v4.9.307"
+        "CONFLICTS.md v4.9.308"
       ]
     }
   ],
