@@ -747,11 +747,12 @@
   async function topicSentences(topic, follow) {
     const title = String(topic || '');
     if (!title) return [];
-    const url = 'https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&origin=*&titles=' + encodeURIComponent(title.charAt(0).toUpperCase() + title.slice(1));
+    const url = 'https://en.wikipedia.org/w/api.php?action=query&prop=extracts|pageprops&ppprop=disambiguation&explaintext=1&redirects=1&format=json&origin=*&titles=' + encodeURIComponent(title.charAt(0).toUpperCase() + title.slice(1));
     try {
       const data = JSON.parse(await fetchText(url));
       const pages = data && data.query && data.query.pages || {};
       const page = Object.keys(pages).map(k => pages[k])[0] || {};
+      const redirects = (data && data.query && data.query.redirects) || [];
       const lines = String(page.extract || '').split(/\n+/);
       const kept = [];
       let section = 'lead';
@@ -775,19 +776,71 @@
           if (kept.indexOf(spoken) < 0) kept.push(spoken);
         }
       }
-      const alias = kept.map(text => {
-        const hit = String(text).match(/\brefers specifically to the ([a-z]+(?:\s+[a-z]+)?)\b/i);
-        return hit ? hit[1] : '';
-      }).find(Boolean);
+      let alias = '';
+      const redirected = redirects.find(row => row && row.to && String(row.to).toLowerCase() !== title.toLowerCase());
+      if (redirected) alias = String(redirected.to);
+      if (!alias && root.KDreamBranch && KDreamBranch.aliasOf) alias = KDreamBranch.aliasOf(title, kept, root.forge);
+      if (!alias) alias = await wikidataAlias(title);
       if (!follow && alias && alias.toLowerCase() !== title.toLowerCase()) {
         const more = await topicSentences(alias, true);
         more.forEach(text => {
-          const spoken = String(text).replace(new RegExp(alias, 'ig'), title);
+          const spoken = renamePhrase(text, alias, title);
           if (kept.indexOf(spoken) < 0) kept.push(spoken);
         });
       }
       return kept.slice(0, 24);
     } catch (e) { return []; }
+  }
+  function renamePhrase(text, from, to) {
+    const src = String(text || '');
+    const needle = String(from || '').toLowerCase();
+    const replacement = String(to || '');
+    if (!needle) return src;
+    const words = src.split(/(\s+)/);
+    const parts = needle.split(/\s+/);
+    const out = [];
+    for (let i = 0; i < words.length; i++) {
+      const chunk = words[i];
+      if (/^\s+$/.test(chunk)) { out.push(chunk); continue; }
+      const bare = chunk.replace(/[^A-Za-z]/g, '').toLowerCase();
+      if (bare === parts[0]) {
+        let matched = true;
+        let j = i;
+        for (let p = 1; p < parts.length; p++) {
+          j += 1;
+          while (j < words.length && /^\s+$/.test(words[j])) j += 1;
+          const next = (words[j] || '').replace(/[^A-Za-z]/g, '').toLowerCase();
+          if (next !== parts[p]) { matched = false; break; }
+        }
+        if (matched) {
+          out.push(chunk.replace(/[A-Za-z][A-Za-z\s-]*/, replacement));
+          i = j;
+          continue;
+        }
+      }
+      out.push(chunk);
+    }
+    return out.join('');
+  }
+  async function wikidataAlias(topic) {
+    const want = String(topic || '').toLowerCase();
+    if (!want) return '';
+    try {
+      const raw = await fetchText('https://www.wikidata.org/w/api.php?action=wbsearchentities&language=en&format=json&limit=8&type=item&origin=*&search=' + encodeURIComponent(topic));
+      const hits = (JSON.parse(raw).search) || [];
+      for (let i = 0; i < hits.length; i++) {
+        const hit = hits[i];
+        if (!hit || !hit.id) continue;
+        const label = String(hit.label || '');
+        if (!label || label.toLowerCase() === want) continue;
+        const entRaw = await fetchText('https://www.wikidata.org/w/api.php?action=wbgetentities&ids=' + encodeURIComponent(hit.id) + '&props=aliases|claims&languages=en&format=json&origin=*');
+        const ent = ((JSON.parse(entRaw).entities || {})[hit.id]) || {};
+        const aliases = ((ent.aliases || {}).en || []).map(row => String(row && row.value || '').toLowerCase());
+        const same = (((ent.claims || {}).P460) || []).length > 0;
+        if (aliases.indexOf(want) >= 0 || same && String(hit.match && hit.match.text || '').toLowerCase() === want) return label;
+      }
+    } catch (e) { return ''; }
+    return '';
   }
   async function taxonHit(name) {
     const raw = await fetchText('https://www.wikidata.org/w/api.php?action=wbsearchentities&language=en&format=json&limit=8&type=item&origin=*&search=' + encodeURIComponent(name));

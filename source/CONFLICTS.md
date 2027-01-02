@@ -2,7 +2,7 @@
 
 **Conflict:** Some creative gathers stopped at a short genus page, so the scene fell back to a gloss.
 
-**Where:** If a gathered sentence says the topic refers specifically to a named species, that article is read too. Found-in, diet, and ground-nesting sentences become frames. A first scene keeps three grounded events, and the continuation takes the next one.
+**Where:** An alias is taken from a parsed refer or denote frame, a Wikipedia redirect, or a Wikidata alias link. That article is read once. Found-in, diet, and ground-nesting sentences become frames. A first scene keeps three grounded events, and the continuation takes the next one.
 
 **Resolution:** C_min 0.87, Echo 0.85 to speak and 0.97 to write, drift 0.35 with a hard stop at 0.80. No model.
 

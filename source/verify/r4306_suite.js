@@ -39,8 +39,10 @@ function register(C, expect) {
     const next = B.continueStory('stork', clauses, f, []);
     expect(next.sentences.length > plan.sentences.length, JSON.stringify(next.sentences));
     expect(/preyed on the stork/.test(B.prose('stork', [], [], 'narrate', next.sentences, f)), JSON.stringify(next.sentences));
+    const alias = B.aliasOf('lapwing', ["In Europe's Anglophone countries, lapwing refers specifically to the northern lapwing, the only member of this group."], f);
+    expect(alias.toLowerCase() === 'northern lapwing', alias);
     const sim = fs.readFileSync(path.join(ROOT, 'src/sim_device.js'), 'utf8');
-    expect(sim.includes('traitSentences') && sim.includes('sectionWanted') && !sim.includes('exintro=1'), 'creative gather reads full article sections and trait sources');
+    expect(sim.includes('traitSentences') && sim.includes('sectionWanted') && sim.includes('aliasOf') && sim.includes('wikidataAlias') && !sim.includes('refers specifically') && !sim.includes('exintro=1'), 'creative gather reads full article sections and follows a structural alias');
   });
   C('R4306', 'a single-source scene frame cannot reach memory, facts, or mechanisms', () => {
     WF.clear();
