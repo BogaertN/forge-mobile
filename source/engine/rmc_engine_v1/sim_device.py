@@ -1550,12 +1550,16 @@ def _effect_struct(problem: dict[str, Any], run: dict[str, Any]) -> dict[str, An
                 _karaka("is", ["the output", f"{_g(ms['v_out'])} volts"]),
                 _karaka("is", ["the current", f"{_g(ms['source_current_a'] * 1000)} milliamps"]),
             ])
-        mods = []
-        if ms.get("total_resistance_ohm") is not None:
-            mods.append(_mod("through", f"a {_g(ms['total_resistance_ohm'])} ohm resistor", "karana"))
-        if problem.get("V") is not None:
-            mods.append(_mod("at", f"{_g(problem['V'])} volts", "adhikarana"))
-        return _karaka("is", ["the current", f"{_g(ms['source_current_a'] * 1000)} milliamps"], modifiers=mods)
+        asked = str(problem.get("question") or "").lower().split()
+        if "current" in asked and any(w.strip("?.,") in ("volt", "volts", "ohm", "ohms", "resistor") for w in asked):
+            mods = []
+            if ms.get("total_resistance_ohm") is not None:
+                mods.append(_mod("through", f"a {_g(ms['total_resistance_ohm'])} ohm resistor", "karana"))
+            if problem.get("V") is not None:
+                mods.append(_mod("at", f"{_g(problem['V'])} volts", "adhikarana"))
+            return _karaka("is", ["the current", f"{_g(ms['source_current_a'] * 1000)} milliamps"], modifiers=mods)
+        ohms = _mod("through", f"{_g(ms['total_resistance_ohm'])} ohms", "karana") if ms.get("total_resistance_ohm") is not None else None
+        return _karaka("is", ["the current", f"{_g(ms['source_current_a'] * 1000)} milliamps"], modifiers=[ohms] if ohms else None)
     if s == "pyscf_abinitio":
         e = float(ms["total_energy_hartree"])
         method = str(ms.get("method") or "HF")
