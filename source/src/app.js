@@ -504,6 +504,7 @@ async function say(text) { if (lexState.core === 'loading') { queue.push(text); 
     }
     if (simReceipt && simReceipt.ok && window.KSimReceipts) { try { KSimReceipts.record(simReceipt); } catch (e) { /* the turn premise is unchanged */ } }
     if (simReceipt && simReceipt.ok && Array.isArray(simReceipt.rows)) memory.simulation = simReceipt.rows.slice(0, 6);
+    if (window.KMechanisms && KMechanisms.admitted) memory.mechanisms = KMechanisms.admitted().slice(0, 12);
     askCtx.sim = simReceipt || null;
     try {
       const creativeFrame = window.KQFrame && KQFrame.compile ? KQFrame.compile(qtext, forge) : null;

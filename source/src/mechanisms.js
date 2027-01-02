@@ -422,8 +422,13 @@
     const gotHigh = probe(highV);
     probes.push({ side: 'below', values: lowV, expect: proposal.below, got: gotLow });
     probes.push({ side: 'above', values: highV, expect: proposal.above, got: gotHigh });
-    const agree = gotLow === proposal.below && gotHigh === proposal.above;
+    const agreeProbe = gotLow === proposal.below && gotHigh === proposal.above;
+    const Gate = isNode ? require('./learned_gate.js') : root.KLearnedGate;
+    const gated = agreeProbe && Gate && Gate.admit ? Gate.admit(proposal, { support: true, counterexample: false }) : { ok: false };
+    const agree = agreeProbe && gated.ok === true;
     proposal.threshold = threshold;
+    proposal.gate = gated;
+    proposal.packet = gated.packet || null;
     const atom = Object.assign({}, proposal.atom, { args: [proposal.expression, String(threshold)] });
     const row = {
       schema: SCHEMA, id: proposal.id, solver: proposal.solver, expression: proposal.expression,
@@ -432,7 +437,8 @@
       causes: proposal.causes || {},
       tried: proposal.tried, train: proposal.train, held: proposal.held, probes: probes,
       status: agree ? 'admitted' : 'refuted',
-      evidence_class: 'mechanism', fact: false, may_store_as_fact: false, publisher: false, hosted_eligible: false, calls_llm: false
+      evidence_class: 'mechanism', fact: false, may_store_as_fact: false, publisher: false, hosted_eligible: false, calls_llm: false,
+      gate: gated, packet: gated.packet || null
     };
     if (agree) {
       const doc = load();
@@ -901,7 +907,10 @@
       const prior = (doc.mechanisms || []).find(r => r && r.id === law.id && r.status === 'admitted');
       if (prior) return;
       doc.mechanisms = (doc.mechanisms || []).filter(r => r && r.id !== law.id);
-      doc.mechanisms.push(Object.assign({}, law, { admitted_at: now, gilligan: 'held-out relative error within 0.02', fact: false, may_store_as_fact: false, publisher: false }));
+      const Gate = isNode ? require('./learned_gate.js') : root.KLearnedGate;
+      const gated = Gate && Gate.admit ? Gate.admit(law, { support: true, counterexample: false }) : { ok: false };
+      if (!gated.ok) return;
+      doc.mechanisms.push(Object.assign({}, law, { admitted_at: now, status: 'admitted', gate: gated, gilligan: gated, packet: gated.packet || null, fact: false, may_store_as_fact: false, publisher: false }));
       changed = true;
     });
     if (changed) {

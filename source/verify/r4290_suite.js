@@ -92,7 +92,8 @@ print(json.dumps({"ok": out.get("ok"), "method": out.get("method"), "fact": out.
     expect(dropped.changed === true && !M.admitted().some(r => r.expression === '(fraction*height*mu)/radius'), JSON.stringify(dropped));
     const src = fs.readFileSync(path.join(ROOT, 'src/sim_device.js'), 'utf8');
     const body = src.slice(src.indexOf('async function simulate'), src.indexOf('function propertyHold'));
-    expect(body.indexOf('KMechanisms.prepare') >= 0 && body.indexOf('KMechanisms.prepare') < body.indexOf("wasmCall('mujoco'"), 'mechanism before the sim');
+    expect(body.indexOf('KMechanisms.prepare') < 0 && body.indexOf("wasmCall('mujoco'") >= 0, 'the measurement runs, and Derive applies the law');
+    expect(fs.readFileSync(path.join(ROOT, 'engine/rmc_engine_v1/world_model_v1.py'), 'utf8').includes('WM-MECHANISM'), 'derive owns the mechanism');
     expect(body.indexOf("out.method !== 'learned_mechanism'") >= 0 && body.indexOf('KMechanisms.refit') >= 0, 'a derivation is not stored; an out-of-range sim refits');
     expect(fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8').includes('data-learned-mechanism'), 'label');
     expect(fs.readFileSync(path.join(ROOT, 'engine/rmc_engine_v1/sim_device.py'), 'utf8').includes('def derive_mechanism'), 'seal');

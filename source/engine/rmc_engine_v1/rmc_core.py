@@ -684,10 +684,35 @@ def _run_once(payload: dict[str, Any] | None = None) -> dict[str, Any]:
             "active": measured["active_memory_count"],
             "sources": measured.get("recall_sources") or {},
             "nodes": measured["memory_nodes"],
+            "mechanisms": list(_payload_memory.get("mechanisms") or []),
         }
+        if memory["mechanisms"]:
+            seen = {str(node.get("id") or "") for node in memory["nodes"] if isinstance(node, dict)}
+            for row in _payload_memory.get("simulation") or []:
+                if isinstance(row, dict) and str(row.get("id") or "") not in seen:
+                    item = dict(row)
+                    item["source"] = "sim_receipt"
+                    memory["nodes"].append(item)
         artifacts = report.get("artifacts") if isinstance(report.get("artifacts"), dict) else {}
         recorded = artifacts.get("reasoning_seam") if isinstance(artifacts.get("reasoning_seam"), dict) else None
-        world = recorded if recorded and recorded.get("layer") == "world_model" else world_model_seam(memory, question)
+        # A learned mechanism is applied in this seam. The recorded pass did not receive those laws.
+        world = recorded if recorded and recorded.get("layer") == "world_model" and not memory.get("mechanisms") else world_model_seam(memory, question)
+        if memory.get("mechanisms") and isinstance(world, dict):
+            from rmc_engine_v1.world_claim_measure import measure_spoken, upstream_reading
+            upstream = world.get("upstream") if isinstance(world.get("upstream"), dict) else upstream_reading(artifacts.get("coherence_report") or {}, {}, {})
+            try:
+                observe = list(memory.get("nodes") or [])
+                survivor = ((world.get("derive") or {}).get("survivor") or {}) if isinstance(world.get("derive"), dict) else {}
+                for prem in survivor.get("premises") or []:
+                    if isinstance(prem, dict) and prem.get("text"):
+                        from rmc_engine_v1.resonance_recall import place_packet
+                        packet = place_packet({"text": prem.get("text")}, quarantined=False)
+                        observe.append({"id": prem.get("id"), "memory_id": prem.get("id"), "text": prem.get("text"), "content": prem.get("text"), "source": prem.get("source") or "sim_receipt", "sim": prem.get("sim"), "confidence": "high", "packet": packet, "phase_tags": ["Φ" + str(int(float(packet.get("Phi") or 7)))]})
+                measured_world = measure_spoken(world, observe, ["Φ1"], upstream or {})
+            except Exception:
+                measured_world = None
+            if isinstance(measured_world, dict):
+                artifacts["world_model_measure"] = measured_world
         rendered_full = str(artifacts.get("rendered_answer") or "")
         derived = str((world.get("derived_text") or "")).strip()
         language_core = artifacts.get("language_core") if isinstance(artifacts.get("language_core"), dict) else {}

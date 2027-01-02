@@ -4,307 +4,794 @@
   "versions": [
     {
       "version": "4.9.257",
-      "single": { "spoke": 29, "held": 19, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 }
+      "single": {
+        "spoke": 29,
+        "held": 19,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      }
     },
     {
       "version": "4.9.258",
-      "single": { "spoke": 29, "held": 19, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 29,
+        "held": 19,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "No induced rule was admitted, so the held-out set is unchanged."
     },
     {
       "version": "4.9.259",
-      "single": { "spoke": 29, "held": 19, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "fresh": { "spoke": 5, "held": 1, "n": 6, "file": "composites_259.js" },
+      "single": {
+        "spoke": 29,
+        "held": 19,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "fresh": {
+        "spoke": 5,
+        "held": 1,
+        "n": 6,
+        "file": "composites_259.js"
+      },
       "note": "Gilligan auto-admits. Fresh handoff speaks the induced rule, the stored kind sentence, the quillon push, and 17% of 640, then a counterexample archives the rule and that question is held."
     },
     {
       "version": "4.9.260",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "creative": { "n": 11, "file": "creative_260.json" },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "creative": {
+        "n": 11,
+        "file": "creative_260.json"
+      },
       "note": "orbit-640 and orbit-sun now speak the measured period. Creative prompts are a separate trace, not part of these counts."
     },
     {
       "version": "4.9.261",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "creative": { "n": 15, "file": "creative_261.json" },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "creative": {
+        "n": 15,
+        "file": "creative_261.json"
+      },
       "note": "Standing counts are unchanged. Creative traces are separate. Nine solvers appear across those traces."
     },
     {
       "version": "4.9.262",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "creative": { "n": 10, "file": "creative_262.json" },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "creative": {
+        "n": 10,
+        "file": "creative_262.json"
+      },
       "note": "Standing counts are unchanged. One poem cites four solvers and a product. A library poem is not given a tabletop height."
     },
     {
       "version": "4.9.263",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "creative": { "n": 5, "file": "creative_263.json" },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "creative": {
+        "n": 5,
+        "file": "creative_263.json"
+      },
       "note": "Standing counts are unchanged. A cask poem stays on the cask. A mink story keeps mink and cites mammal. Scale comes from measured kin, not a fixed metre cutoff."
     },
     {
       "version": "4.9.264",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "creative": { "n": 5, "file": "creative_264.json" },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "creative": {
+        "n": 5,
+        "file": "creative_264.json"
+      },
       "note": "Standing counts are unchanged. Creative gather queries every enabled connector. A clause is admitted only when two publishers agree."
     },
     {
       "version": "4.9.265",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "creative": { "n": 6, "file": "creative_265.json" },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "creative": {
+        "n": 6,
+        "file": "creative_265.json"
+      },
       "note": "Standing counts are unchanged. Open references are fetched in the browser. A gloss is split into clauses. Wikimedia is one lineage."
     },
     {
       "version": "4.9.266",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "creative": { "n": 1, "file": "creative_266.json" },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "creative": {
+        "n": 1,
+        "file": "creative_266.json"
+      },
       "note": "Standing counts are unchanged. A creative reply speaks every gathered clause. An admitted learned rule survives reload, and a retraction still archives it."
     },
     {
       "version": "4.9.267",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A simulator receipt is kept as evidence and survives reload. It is not a fact and not a publisher."
     },
     {
       "version": "4.9.268",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A mechanism is read from scene quantities and admitted only after held-out receipts and edge probes agree."
     },
     {
       "version": "4.9.269",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. tip_check is not the spoken reason. The candidate threshold from receipts agrees with it on 2 of 4 fresh scenes and stays a proposal."
     },
     {
       "version": "4.9.270",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A push ramps with weight. The reason is the first measured limit, friction or restoring torque."
     },
     {
       "version": "4.9.271",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. Admitted group (fraction*height*mu)/radius, threshold 1.000. Twenty new scenes: 19 agree with the measurement."
     },
     {
       "version": "4.9.272",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A creative copula stays only on the hypernym chain or as a body part, and the copulas share one predicate."
     },
     {
       "version": "4.9.273",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. An admitted mechanism answers inside its tested range. Outside that range the simulator runs and the receipt refits the law."
     },
     {
       "version": "4.9.274",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A follow-up is abduction, action, then prediction on the admitted mechanism. The spoken reason is whether the group exceeds the threshold."
     },
     {
       "version": "4.9.275",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A derived answer speaks the reason atom copied from the fitting receipts. An ask retries while the worker is not ready."
     },
     {
       "version": "4.9.276",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. Buoyancy admits rho_body/rho_fluid. Thermal target_c/boil_c is refuted by probes. Orbit, reaction, kinetics and circuits have one outcome."
     },
     {
       "version": "4.9.277",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. Continuous fits: orbital speed sqrt(GM/r), concentration c0 exp(-kt), series current V/R. Thermal has no pressure or solute."
     },
     {
       "version": "4.9.278",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. Idle admits V/R from circuit receipts. A later ask inside the range is derived from that law."
     },
     {
       "version": "4.9.279",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. This node set does not run the phone material lookup. A named handbook material fills density on the phone; a disagreeing class stays an ask."
     },
     {
       "version": "4.9.280",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. Derive uses an admitted quantitative law on a circuit problem that has no scene. A lexicon density is spoken as kilograms per cubic meter."
     },
     {
       "version": "4.9.281",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A sandbox atom is refused by memory, admitted facts, and mechanisms."
     },
     {
       "version": "4.9.282",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A disagreed class is decided from its density interval against the fluid. A crossing asks for the kind."
     },
     {
       "version": "4.9.283",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. The fluid reaches the interval comparison."
     },
     {
       "version": "4.9.284",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A kind follow-up is realized by the grammar from the noun."
     },
     {
       "version": "4.9.285",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. Idle keeps the best sandbox branch. It is not a fact."
     },
     {
       "version": "4.9.286",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A dream branch leaves only as a question."
     },
     {
       "version": "4.9.287",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. Creative search is labelled imagined. A factual answer stays on the real path."
     },
     {
       "version": "4.9.288",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "fresh": { "spoke": 8, "held": 5, "n": 13, "composite_spoke": 6, "composite_held": 0, "composite_n": 6 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "fresh": {
+        "spoke": 8,
+        "held": 5,
+        "n": 13,
+        "composite_spoke": 6,
+        "composite_held": 0,
+        "composite_n": 6
+      },
       "note": "Standing counts are unchanged. A fresh set that was not committed spoke 8 of 13, and its 6 composites all spoke. Checkable arithmetic, a translation, a containment, and a negation matched. Five single questions held: a missing measure, an unknown phase, an unknown fluid, an unknown substance, and an uninferred kinship."
     },
     {
       "version": "4.9.289",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "fresh": { "spoke": 9, "held": 4, "n": 13, "composite_spoke": 6, "composite_held": 0, "composite_n": 6 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "fresh": {
+        "spoke": 9,
+        "held": 4,
+        "n": 13,
+        "composite_spoke": 6,
+        "composite_held": 0,
+        "composite_n": 6
+      },
       "note": "Standing counts are unchanged. A fresh set that was not committed spoke 9 of 13, and its 6 composites all spoke. Checkable arithmetic, a translation, a containment, a kinship, and a negation matched. Four single questions held: a missing measure, an unknown phase, an unknown fluid, and an unknown substance."
     },
     {
       "version": "4.9.290",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "fresh": { "spoke": 8, "held": 5, "n": 13, "composite_spoke": 6, "composite_held": 0, "composite_n": 6 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "fresh": {
+        "spoke": 8,
+        "held": 5,
+        "n": 13,
+        "composite_spoke": 6,
+        "composite_held": 0,
+        "composite_n": 6
+      },
       "note": "Standing counts are unchanged. A fresh set that was not committed spoke 8 of 13, and its 6 composites all spoke. Checkable arithmetic, a translation, a containment, and a negation matched. Five single questions held: a missing measure, an unknown phase, an unknown fluid, an unknown substance, and an uninferred kinship."
     },
     {
       "version": "4.9.291",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "fresh": { "spoke": 7, "held": 5, "n": 12, "composite_spoke": 6, "composite_held": 0, "composite_n": 6 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "fresh": {
+        "spoke": 7,
+        "held": 5,
+        "n": 12,
+        "composite_spoke": 6,
+        "composite_held": 0,
+        "composite_n": 6
+      },
       "note": "Standing counts are unchanged. A fresh set that was not committed spoke 7 of 12, and its 6 composites all spoke. Checkable arithmetic, a translation, a containment, a negation, and both licensed kinship inverses matched. Five single questions held: a missing measure, an unknown phase, an unknown fluid, an unknown substance, and a kinship question whose inverse is not licensed."
     },
     {
       "version": "4.9.292",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "fresh": { "spoke": 7, "held": 5, "n": 12, "composite_spoke": 6, "composite_held": 0, "composite_n": 6 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "fresh": {
+        "spoke": 7,
+        "held": 5,
+        "n": 12,
+        "composite_spoke": 6,
+        "composite_held": 0,
+        "composite_n": 6
+      },
       "note": "Standing counts are unchanged. A fresh set that was not committed spoke 7 of 12, and its 6 composites all spoke. Checkable arithmetic, a translation, a containment, a negation, and both licensed kinship inverses matched. Five single questions held: a missing measure, an unknown phase, an unknown fluid, an unknown substance, and a kinship question whose inverse is not licensed."
     },
     {
       "version": "4.9.293",
-      "single": { "spoke": 31, "held": 17, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "fresh": { "spoke": 7, "held": 5, "n": 12, "composite_spoke": 6, "composite_held": 0, "composite_n": 6 },
+      "single": {
+        "spoke": 31,
+        "held": 17,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "fresh": {
+        "spoke": 7,
+        "held": 5,
+        "n": 12,
+        "composite_spoke": 6,
+        "composite_held": 0,
+        "composite_n": 6
+      },
       "note": "Standing counts are unchanged. A fresh set that was not committed spoke 7 of 12, and its 6 composites all spoke. Checkable arithmetic, a translation, a containment, a negation, and both licensed kinship inverses matched. Five single questions held: a missing measure, an unknown phase, an unknown fluid, an unknown substance, and a kinship question whose inverse is not licensed."
     },
     {
       "version": "4.9.294",
-      "single": { "spoke": 38, "held": 10, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "fresh": { "spoke": 9, "held": 5, "n": 14, "composite_spoke": 8, "composite_held": 0, "composite_n": 8 },
+      "single": {
+        "spoke": 38,
+        "held": 10,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "fresh": {
+        "spoke": 9,
+        "held": 5,
+        "n": 14,
+        "composite_spoke": 8,
+        "composite_held": 0,
+        "composite_n": 8
+      },
       "note": "Standing single moved to 38 spoke and 10 held. Composite standing stays 16 and 6. A fresh set that was not committed spoke 9 of 14, and its 8 composites all spoke. Checkable arithmetic, a translation, a containment, a negation, both licensed kinship inverses, a combustion, and a named-material buoyancy matched. Five single questions held: a missing measure, an unknown phase, an unknown fluid, an unknown substance, and a kinship question whose inverse is not licensed."
     },
     {
       "version": "4.9.295",
-      "single": { "spoke": 38, "held": 10, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "fresh": { "spoke": 9, "held": 5, "n": 14, "composite_spoke": 8, "composite_held": 0, "composite_n": 8 },
+      "single": {
+        "spoke": 38,
+        "held": 10,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "fresh": {
+        "spoke": 9,
+        "held": 5,
+        "n": 14,
+        "composite_spoke": 8,
+        "composite_held": 0,
+        "composite_n": 8
+      },
       "note": "Standing counts are unchanged. A continuation keeps the last story topic. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
     },
     {
       "version": "4.9.296",
-      "single": { "spoke": 38, "held": 10, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
-      "fresh": { "spoke": 9, "held": 5, "n": 14, "composite_spoke": 8, "composite_held": 0, "composite_n": 8 },
+      "single": {
+        "spoke": 38,
+        "held": 10,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "fresh": {
+        "spoke": 9,
+        "held": 5,
+        "n": 14,
+        "composite_spoke": 8,
+        "composite_held": 0,
+        "composite_n": 8
+      },
       "note": "Standing counts are unchanged. A sandbox density is taken from agreeing neighbour figures, or the sim is skipped. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
     },
     {
       "version": "4.9.297",
-      "single": { "spoke": 38, "held": 10, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 38,
+        "held": 10,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A wading continuation keeps the standing consequence. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
     },
     {
       "version": "4.9.298",
-      "single": { "spoke": 38, "held": 10, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 38,
+        "held": 10,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A creative scene is built from gathered event frames. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
     },
     {
       "version": "4.9.299",
-      "single": { "spoke": 38, "held": 10, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 38,
+        "held": 10,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A creative gather follows a named species alias when the source states one. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
     },
     {
       "version": "4.9.300",
-      "single": { "spoke": 38, "held": 10, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 38,
+        "held": 10,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A story prefers a habitat class, keeps the source noun phrase, and links a causal arc. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
     },
     {
       "version": "4.9.301",
-      "single": { "spoke": 38, "held": 10, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 38,
+        "held": 10,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. Dream branches and Athena claims use measured drift, recall, parse, and Gilligan. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
     },
     {
       "version": "4.9.302",
-      "single": { "spoke": 38, "held": 10, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 38,
+        "held": 10,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. Sandbox writes stay out of learning and receipts, and a quarantined dream is previewed. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
     },
     {
       "version": "4.9.303",
-      "single": { "spoke": 38, "held": 10, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 38,
+        "held": 10,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. Creative speech is measured and stays untainted as a fact. A story drops etymology frames, keeps an infinitive, and keeps the wintering location. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
     },
     {
       "version": "4.9.304",
-      "single": { "spoke": 38, "held": 10, "n": 48 },
-      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "single": {
+        "spoke": 38,
+        "held": 10,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
       "note": "Standing counts are unchanged. A short plural definition covers its clause. A quarantined unsourced definition is sourced only when two publishers agree. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
+    },
+    {
+      "version": "4.9.305",
+      "single": {
+        "spoke": 38,
+        "held": 10,
+        "n": 48
+      },
+      "composite": {
+        "spoke": 16,
+        "held": 6,
+        "n": 22
+      },
+      "note": "Standing counts are unchanged. A mechanism receipt is weighed by its gate. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
     }
   ]
 }

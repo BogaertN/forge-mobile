@@ -1,3 +1,11 @@
+## v4.9.305 — A mechanism receipt is weighed by its gate (Nic, 2 Jan 2027)
+
+**Conflict:** A mechanism-derived answer held at C 0.78 because the receipt was not weighed by the solver gate and had no phase placement. A circuit or buoyancy receipt with no scene never reached the admitted law. A scene plan repeated the subject on every line.
+
+**Where:** The mechanism claim carries the same solver-receipt gate the measurement path already uses, so the premise weight is derive.gate.S·C. The receipt is placed before coherence is measured. Derive reads a receipt that has a scene or a problem, and a quantitative law evaluates the factor list it was admitted with. A scene plan keeps the first mention and uses a pronoun after that. C_min stays 0.87.
+
+**Resolution:** The cylinder answer speaks at C 0.922. Tip, buoyancy, V/R, and orbit asks that already spoke still speak. An out-of-range law leaves the measurement in place.
+
 ## v4.9.304 — A quarantined definition is sourced before it can speak (Nic, 2 Jan 2027)
 
 **Conflict:** A definition whose only pack row had no source URL was quarantined and held, and a short plural copula such as "Ants are insects" failed Echo because the clause did not cover the plural.

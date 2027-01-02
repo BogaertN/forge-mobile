@@ -439,6 +439,9 @@
       return true;
     });
   }
+  function withPronouns(topic, sentences, forge) {
+    return (sentences || []).map((text, index) => pronounLine(topic, text, forge, index === 0));
+  }
   function pronounLine(topic, text, forge, first) {
     if (first) return text;
     const name = String(topic || '').toLowerCase();
@@ -922,7 +925,8 @@
     branches.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const best = branches[0] || { sentences: [setting, held].filter(Boolean), question: question, verb: verbs[0] || '', used: verbs.slice(), neighbour: '' };
     lastStory = { topic: topic, clauses: rows, forge: forge, branch: Object.assign({}, best, { neighboursUsed: best.neighbour ? [best.neighbour] : [] }), verbs: verbs, neighbours: neighbours };
-    return { sentences: best.sentences, question: best.question || question, verb: best.verb || '', medium: null, branch: best.id, score: best.score, paragraphs: paragraphOf(best.sentences) };
+    const told = withPronouns(topic, best.sentences, forge);
+    return { sentences: told, question: best.question || question, verb: best.verb || '', medium: null, branch: best.id, score: best.score, paragraphs: paragraphOf(told) };
   }
   let lastStory = null;
   function headOf(np) {
@@ -1398,7 +1402,8 @@
     const fluid = rows.map(frame => frame.location).find(name => liquidNoun(lex, name));
     const question = fluid ? 'What happens if I put the ' + wordsOf(topic).join(' ') + ' in the ' + fluid + '?' : '';
     lastStory = { topic: topic, clauses: clauses, forge: forge, frames: rows, branch: { sentences: best.sentences, used: best.used.concat(best.frames.map(frame => frame && frame.action).filter(Boolean)), neighboursUsed: [], question: question }, verbs: rows.map(frame => frame.action), neighbours: sisters(lex, topic, 4) };
-    return { sentences: best.sentences, question: question, verb: (best.frames[0] && best.frames[0].action) || '', medium: null, branch: best.id, score: best.score, paragraphs: paragraphOf(best.sentences), frames: rows };
+    const told = withPronouns(topic, best.sentences, forge);
+    return { sentences: told, question: question, verb: (best.frames[0] && best.frames[0].action) || '', medium: null, branch: best.id, score: best.score, paragraphs: paragraphOf(told), frames: rows };
   }
   function paragraphOf(sentences) {
     const rows = (sentences || []).filter(Boolean);
@@ -1448,7 +1453,7 @@
       const neighbour = (prior.neighbours || []).find(name => name && !seen[name]);
       if (neighbour) next.push(say({ subj: { pron3: 'it', feats: { p: 3, n: 'sg', g: 'n' } }, verb: { lemma: 'meet', tense: 'past', pol: 'pos', mod: 'asserted' }, roles: { karma: { det: 'a', head: [neighbour] } } }));
     }
-    const sentences = (prior.branch.sentences || []).concat(consistentLines(next, lex));
+    const sentences = withPronouns(topic, (prior.branch.sentences || []).concat(consistentLines(next, lex)), forge);
     lastStory = { topic: plan.topic || topic, clauses: clauses, forge: forge, frames: prior.frames || [], branch: { sentences: sentences, used: (prior.branch.used || []).concat(unusedFrames.slice(0, 1).map(frame => frame.text)).concat(unused.slice(0, 1)), neighboursUsed: (prior.branch.neighboursUsed || []).concat(next.length ? [(prior.neighbours || []).find(name => next.join(' ').indexOf(name) >= 0) || ''] : []).filter(Boolean), question: plan.question }, verbs: prior.verbs, neighbours: prior.neighbours };
     return { sentences: sentences, question: plan.question, verb: plan.verb, medium: null, branch: plan.branch, paragraphs: paragraphOf(sentences) };
   }

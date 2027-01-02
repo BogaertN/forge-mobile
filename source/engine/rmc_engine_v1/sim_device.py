@@ -1779,6 +1779,10 @@ def derive_quantitative(problem: dict[str, Any], law: dict[str, Any], derived: d
     sealed = seal(problem, run)
     sealed["method"] = "learned_mechanism"
     sealed["may_store_as_fact"] = False
+    for row in sealed.get("rows") or []:
+        if isinstance(row, dict) and isinstance(row.get("sim"), dict):
+            row["sim"]["method"] = "learned_mechanism"
+            row["sim"]["mechanism_id"] = (law or {}).get("id")
     sealed["mechanism"] = {
         "id": (law or {}).get("id"), "expression": (law or {}).get("expression"), "scale": (law or {}).get("scale"),
         "output": output, "range": (law or {}).get("range"), "unit": (law or {}).get("unit"),
@@ -1809,6 +1813,10 @@ def derive_mechanism(problem: dict[str, Any], law: dict[str, Any], derived: dict
     sealed = seal(problem, run)
     sealed["method"] = "learned_mechanism"
     sealed["may_store_as_fact"] = False
+    for row in sealed.get("rows") or []:
+        if isinstance(row, dict) and isinstance(row.get("sim"), dict):
+            row["sim"]["method"] = "learned_mechanism"
+            row["sim"]["mechanism_id"] = law.get("id")
     sealed["mechanism"] = {
         "id": law.get("id"), "expression": law.get("expression"), "threshold": derived.get("threshold"),
         "assumptions": law.get("assumptions") or [], "trace": derived.get("trace") or [],
