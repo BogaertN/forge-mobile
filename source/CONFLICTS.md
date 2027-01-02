@@ -1,4 +1,4 @@
-## v4.9.306 — Clause splits and simulator plans read words (Nic, 2 Jan 2027)
+## v4.9.307 — Clause splits and simulator plans read words (Nic, 2 Jan 2027)
 
 **Conflict:** A concessive split, a simulator plan, and a sense choice used regular expressions or a fixed sense order.
 

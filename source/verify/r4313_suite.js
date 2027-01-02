@@ -1,4 +1,4 @@
-/* 4.9.306: clause splits and simulator plans read words, and a sense is chosen by resonance. */
+/* 4.9.307: clause splits and simulator plans read words, and a sense is chosen by resonance. */
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
@@ -47,7 +47,7 @@ T('a copula sense is chosen by resonance with the clause', () => {
   const kept = Fit.judge('snipe', 'A snipe is a game bird.', f, null);
   expect(kept.keep === true && kept.relation === 'be', JSON.stringify(kept));
   expect(/senseScore/.test(read('src/clause_fit.js')) && /ResonanceLexicon/.test(read('src/clause_fit.js')), 'sense choice uses resonance');
-  expect(read('VERSION').trim() === '4.9.306', 'VERSION');
+  expect(read('VERSION').trim() === '4.9.307', 'VERSION');
 });
 
 if (require.main === module) {

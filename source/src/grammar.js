@@ -176,7 +176,7 @@ function Parser(toks, lex) {
       if (at(k, 'ADV').length && !at(k, 'ADJ').length && k + 1 < T.length && at(k + 1, 'ADJ').some(a => a.f === 'pos')) r.push({ w: T[k].w + ' ' + T[k + 1].w, j: k + 2, rules: ['NP-ADV-ADJ'] });
       const vMod = x => !at(x, 'ADJ').length && at(x, 'V').some(v => v.f === 'ing' || v.f === 'pp' || v.f === 'past') && x + 1 < T.length && (at(x + 1, 'N').length || at(x + 1, 'ADJ').length); /* 4.9.91: a participle before its noun ("a rapidly rotating column", "a rotating column") */
       if (at(k, 'ADV').length && !at(k, 'ADJ').length && vMod(k + 1)) r.push({ w: T[k].w + ' ' + T[k + 1].w, j: k + 2, rules: ['NP-ADV-PARTICIPLE'] });
-      if (k > 0 && at(k - 1, 'DET').length && vMod(k)) r.push({ w: T[k].w, j: k + 1, rules: ['NP-PARTICIPLE-PREMOD'] });
+      if (k > 0 && (at(k - 1, 'DET').length || at(k - 1, 'ADJ').length) && vMod(k)) r.push({ w: T[k].w, j: k + 1, rules: ['NP-PARTICIPLE-PREMOD'] });
       if (!at(k, 'ADJ').length && /^[a-z]+-[a-z]+ed$/.test(T[k].w) && at(k, 'V').some(v => v.f === 'past' || v.f === 'pp')) r.push({ w: T[k].w, j: k + 1, rules: ['NP-COMPOUND-ADJ'] });
       return r; };
     const ptc = k => k + 1 < T.length && !at(k, 'ADJ').length && at(k, 'V').some(v => v.f === 'past' || v.f === 'pp') && (at(k + 1, 'N').length || at(k + 1, 'ADJ').length) ? [{ w: T[k].w, j: k + 1, rules: ['NP-PARTICIPLE-PREMOD'] }] : []; /* a participle joined to a modifier ("roasted, ground") modifies too */
@@ -299,6 +299,8 @@ function Parser(toks, lex) {
           co.push(R(Object.assign({}, a.node, { members: { det: word(a.i + 1), head: [word(a.i + 2)], surface: [word(a.i + 2)] } }), a.i + 4, a.rules.concat(['NP-KIND-APPOS'])));
         }
       }
+      /* NP-INCLUDING: "settings, including bogs, swamps and meadows" keeps the named members on the noun. */
+      if (cw === ',' && word(a.i + 1) === 'including' && (a.node.head || a.node.propn) && !a.node.conj) for (const b of np(a.i + 2, true)) co.push(R(Object.assign({}, a.node, { members: b.node }), b.i, a.rules.concat(['NP-INCLUDING'], b.rules)));
       /* NP-COMMA-APPOS: a comma-wrapped nominal, with an optional adverb, names the same referent
          ("insects, particularly Diptera,"). The closing comma ends the apposition. */
       if (cw === ',' && (a.node.head || a.node.propn) && !a.node.conj && !a.node.members && !a.node.pron && !a.node.pron3) {

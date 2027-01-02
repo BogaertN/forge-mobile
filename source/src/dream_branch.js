@@ -1170,48 +1170,8 @@
     };
   }
   function simplifySentences(topic, text, forge) {
-    const name = String(topic || '').toLowerCase();
-    const lex = forge && forge.lexicon;
-    let raw = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/\b\d[\d,]*(?:\.\d+)?\s*(?:km|mi|m|days?)?\b/gi, ' ').replace(/\s+/g, ' ').trim();
-    if (!name || !raw) return [];
-    if (raw.toLowerCase().indexOf(name) < 0 && !/^(they|it|its|this|these|those|their)\b/i.test(raw)) return [];
-    if (/^its\b/i.test(raw)) raw = 'A ' + name + raw.slice(3);
-    const found = raw.match(/\b(?:are|is|can be) found (on|in) ([^.]+)/i);
-    if (found) {
-      const place = found[2].match(/\b(coasts?|marshes|marsh|bogs?|swamps?|meadows?|rivers?|ponds?|shores?|wetlands?|reeds?|mud)\b/i);
-      return ['A ' + name + ' lives ' + found[1].toLowerCase() + ' ' + (place ? place[1] : found[2].replace(/,.*$/, '').replace(/ worldwide.*$/i, ''))];
-    }
-    if (/^their\b/i.test(raw)) raw = 'A ' + name + raw.slice(5);
-    const plural = new RegExp('^(?:the\\s+)?' + name + 's\\b', 'i');
-    if (plural.test(raw)) {
-      raw = raw.replace(plural, 'A ' + name);
-      raw = raw.replace(new RegExp('^(A ' + name + '\\s+(?:usually\\s+)?)([a-z]+)\\b', 'i'), (all, lead, verb) => {
-        const G = grammar();
-        const third = G && G.inflect ? G.inflect(verb, 'pres3') : '';
-        return lead + (third || verb);
-      });
-    }
-    raw = raw.replace(new RegExp('^(?:the\\s+)?' + name + '\\b', 'i'), (/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name);
-    if (raw.toLowerCase().indexOf(name) === 0) raw = (/^[aeiou]/i.test(name) ? 'An ' : 'A ') + raw;
-    raw = raw.replace(new RegExp('\\b(?:a|an|the)\\s+(?:male|female|young)\\s+(?:[a-z-]+\\s+){0,3}' + name + '\\b', 'i'), (/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name);
-    const said = raw.match(new RegExp(name + '\\b[\\s\\S]{0,48}?\\b(fly|flies|flew|migrate|migrates|migrated|nest|nests|nested|feed|feeds|fed|wade|wades|waded)\\b([\\s\\S]*)$', 'i'));
-    if (said) raw = ((/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name + ' ' + said[1] + said[2]).split(',')[0];
-    const parts = raw.split(/,\s+(?=[a-z]+ing\b)|\s+and\s+(?=(?:[a-z]+ing|feed|feeds|live|lives|breed|breeds|migrate|migrates|nest|nests|eat|eats|wade|wades|hunt|hunts|prey|preys|frequent|frequents)\b)/i);
-    return parts.map(part => {
-      let piece = part.trim().replace(/[.]+$/, '');
-      const ing = piece.match(/^([a-z]+)ing\b(.*)$/i);
-      const bare = piece.match(/^(feed|live|breed|migrate|nest|eat|wade|hunt|prey|frequent)(s)?\b(.*)$/i);
-      if (ing) {
-        const stem = ingStem(ing[1] + 'ing', lex) || (ing[1] + ( /e$/.test(ing[1]) ? '' : 'e'));
-        if (namingVerb(stem) || namingVerb(ing[1]) || namingVerb(ing[1] + 'e')) return '';
-        piece = 'A ' + name + ' ' + stem + 's' + ing[2];
-      } else if (bare) {
-        const G = grammar();
-        const third = G && G.inflect ? G.inflect(bare[1].toLowerCase(), 'pres3') : bare[1];
-        piece = 'A ' + name + ' ' + third + bare[3];
-      }
-      return piece;
-    }).filter(piece => piece.split(/\s+/).length >= 3);
+    /* Frames come from the parse of the source sentence. This no longer rewrites the sentence. */
+    return [];
   }
   function foodFromText(text, forge) {
     const G = grammar();
@@ -1256,9 +1216,15 @@
     let got = null;
     try { got = G.Parser(toks, forge.lexicon).partial(); } catch (e) { return null; }
     if (!got || got.kind !== 'clause' || !got.i || got.i >= toks.length) return null;
-    const span = toks.slice(0, got.i).map(tok => String(tok && (tok.orig || tok.w) || '')).filter(word => word && word !== ',').join(' ');
-    if (!span) return null;
-    try { return Q && Q.clause ? Q.clause(span + '.', forge) : null; } catch (e) { return null; }
+    for (let end = got.i; end > 2; end--) {
+      const span = toks.slice(0, end).map(tok => String(tok && (tok.orig || tok.w) || '')).filter(Boolean).join(' ').replace(/ ,/g, ',').replace(/,+$/, '');
+      if (!span) continue;
+      try {
+        const clause = Q && Q.clause ? Q.clause(span + '.', forge) : null;
+        if (clause && clause.parsed !== false) return clause;
+      } catch (e) { /* a shorter span may still parse */ }
+    }
+    return null;
   }
   function dietFromParse(topic, text, clause, row, forge) {
     const lex = lexOf(forge);
@@ -1295,6 +1261,18 @@
       fact: !!(row && row.fact === true && row.admitted === true), single_source: !(row && row.admitted === true), imagery: !(row && row.admitted === true)
     };
   }
+  function foundFromParse(topic, text, clause, row, forge) {
+    if (!clause || String(clause.kriya || '') !== 'be') return null;
+    const pred = clause.pred || {};
+    if (String(pred.text || pred.head || '') !== 'found') return null;
+    const loc = (clause.adj || clause.adjuncts || []).find(adj => adj && adj.np && (adj.prep === 'in' || adj.prep === 'on' || adj.role === 'adhikarana'));
+    if (!loc || !loc.np) return null;
+    const lex = lexOf(forge);
+    const members = Array.isArray(loc.np.members) ? loc.np.members : [];
+    const habitat = members.find(np => habitatClass(np, lex)) || (habitatClass(loc.np, lex) ? loc.np : null);
+    if (!habitat) return null;
+    return placeFromParse(topic, text, { adj: [{ prep: loc.prep || 'in', role: 'adhikarana', np: habitat }], adjuncts: [] }, row, 'live', 'habitat');
+  }
   function nestFromParse(topic, text, clause, row) {
     if (!clause || String(clause.kriya || '') !== 'be') return null;
     if (String((clause.kartr && clause.kartr.head) || '') !== 'nest') return null;
@@ -1310,7 +1288,7 @@
     const frames = [];
     const remember = item => {
       if (!item) return;
-      if (frames.every(old => old.text !== item.text && !(old.action === item.action && old.location === item.location && old.patient === item.patient))) frames.push(item);
+      if (frames.every(old => !(old.action === item.action && old.location === item.location && old.patient === item.patient && old.kind === item.kind))) frames.push(item);
     };
     (clauses || []).forEach(row => {
       const text = String(row && row.text || row || '').trim();
@@ -1320,7 +1298,7 @@
         let clause = null;
         try { clause = Q && Q.clause ? Q.clause(variant, forge) : null; } catch (e) { clause = null; }
         if (!clause || clause.parsed === false) clause = openClause(variant, forge) || clause;
-        if (!clause || clause.parsed === false) clause = coveredClause(variant, forge, Q) || clause;
+        if (!clause || clause.parsed === false || (!clause.kriya && !clause.sentences)) clause = coveredClause(variant, forge, Q) || clause;
         if ((!clause || clause.parsed === false) && variant.indexOf(' and ') > 0) {
           const head = variant.split(' and ')[0];
           try { clause = Q && Q.clause ? Q.clause(head, forge) : clause; } catch (e) { clause = clause; }
@@ -1330,6 +1308,16 @@
         bits.forEach(bit => {
           if (!bit || bit.parsed === false) return;
           remember(dietFromParse(topic, variant, bit, row, forge));
+          remember(foundFromParse(topic, variant, bit, row, forge));
+          if (String(bit.kriya || '') === 'include' && bit.karma) {
+            const members = Array.isArray(bit.karma.conj) && bit.karma.conj.length ? bit.karma.conj : [bit.karma];
+            const habitat = members.find(np => habitatClass(np, lexOf(forge)));
+            if (habitat) {
+              const kept = placeFromParse(topic, variant, { adj: [{ prep: 'in', role: 'adhikarana', np: habitat }] }, row, 'live', 'habitat');
+              for (let i = frames.length - 1; i >= 0; i--) if (frames[i].kind === 'habitat' && frames[i].text === kept.text) frames.splice(i, 1);
+              remember(kept);
+            }
+          }
           remember(nestFromParse(topic, variant, bit, row));
           remember(breedFromParse(topic, variant, bit, row));
           const frame = frameFromClause(String(topic || '').toLowerCase(), variant, bit, row, forge);
@@ -1341,7 +1329,7 @@
             if (item.kind === 'event' && !item.location && !item.patient && !item.time) return;
             const agent = String(item.agent || '').toLowerCase();
             const topicName = String(topic || '').toLowerCase();
-            if (item.kind !== 'conflict' && agent && topicName && agent !== topicName && agent !== topicName + 's' && agent !== 'they' && agent !== 'it') return;
+            if (item.kind !== 'conflict' && agent && topicName && agent !== topicName && agent !== topicName + 's' && agent.indexOf(topicName + ' ') !== 0 && agent !== 'they' && agent !== 'it') return;
             remember(item);
           });
         });

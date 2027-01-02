@@ -592,6 +592,9 @@ def read(question: str, frame: dict[str, Any] | None = None, facts: list[dict[st
     if "rate" in heads and "constant" in _head(part.get("kartr")):
         return {"question": q, "frame": fr, "kind": "kinetics", "part": part}
 
+    words = [w.strip("?.,").lower() for w in q.split()]
+    if "current" in words and any(w in ("volt", "volts", "ohm", "ohms", "resistor") for w in words):
+        return {"question": q, "frame": fr, "kind": "circuit", "part": {"tokens": [{"w": w} for w in words]}}
     if any(h in ("volt", "ohm", "resistor", "divider", "capacitor", "farad", "kiloohm") for h in heads):
         return {"question": q, "frame": fr, "kind": "circuit", "part": part}
 

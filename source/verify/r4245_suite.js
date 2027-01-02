@@ -48,7 +48,7 @@ print(json.dumps([plan(q) for q in json.load(sys.stdin)]))`, JSON.stringify(QS.c
   QS.forEach((q, i) => { const p = out[i]; const fx = FIX[q]; expect(p.ok && p.solver === (fx.problem || {}).solver && want[p.solver] === p.runtime, q + ' ' + JSON.stringify(p).slice(0, 200)); seen.add(p.solver); expect(!('outcome' in p) && !('effect_text' in p), 'a plan holds no answer'); });
   expect(Object.keys(want).every(s => seen.has(s)), 'all twelve solvers exercised: ' + [...seen].join(','));
   const [a, b, c, d] = out.slice(QS.length);
-  expect(!a.ok && a.missing === 'point' && !b.ok && b.missing === 'sequence' && !c.ok && c.missing === 'altitude' && !d.ok && d.reason === 'unknown_substance', JSON.stringify([a, b, c, d].map(x => x.reason)));
+  expect(a.ok && a.solver === 'statics_ondevice' && !b.ok && b.missing === 'sequence' && !c.ok && c.missing === 'altitude' && !d.ok && d.reason === 'unknown_substance', JSON.stringify([a, b, c, d].map(x => x.reason || x.solver)));
 });
 
 T('recorded receipts re-seal to the same sha256 from the recorded measurements (WASM: from the raw engine output)', () => {
@@ -153,10 +153,10 @@ import json
 from rmc_engine_v1.mobile_config import THRESHOLDS as T
 print(json.dumps({k: T.get(k) for k in ("C_min", "echo_min", "drift_quarantine", "hard_stop")}))`);
   expect(T_.C_min === 0.87 && T_.echo_min === 0.85 && T_.drift_quarantine === 0.35 && T_.hard_stop === 0.8, JSON.stringify(T_));
-  expect(read('VERSION').trim() === '4.9.306', 'VERSION');
+  expect(read('VERSION').trim() === '4.9.307', 'VERSION');
   const reg = JSON.parse(read('data/feature_registry.json'));
-  expect(reg.version === '4.9.306' && reg.features.some(x => x.id === 'R4245-SIM-ONDEVICE') && reg.count === reg.features.length, 'registry');
-  expect(read('CONFLICTS.md').startsWith('## v4.9.306'), 'CONFLICTS');
+  expect(reg.version === '4.9.307' && reg.features.some(x => x.id === 'R4245-SIM-ONDEVICE') && reg.count === reg.features.length, 'registry');
+  expect(read('CONFLICTS.md').startsWith('## v4.9.307'), 'CONFLICTS');
 });
 
 const results = [];
