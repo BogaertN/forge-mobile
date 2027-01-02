@@ -516,6 +516,26 @@ def _clause_words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9']+", str(text or "").lower()) if w not in _CLAUSE_STOP}
 
 
+def _same_noun(word: str, other: str) -> bool:
+    """A clause head covers the sentence's plural, including a short head such as ant / ants."""
+    if not word or not other or word == other:
+        return bool(word) and word == other
+    for left, right in ((word, other), (other, word)):
+        if left == right + "s" or left == right + "es":
+            return True
+        if right.endswith("y") and len(right) > 2 and left == right[:-1] + "ies":
+            return True
+    return False
+
+
+def _word_covered(word: str, covered: set[str]) -> bool:
+    if word in covered:
+        return True
+    if any(word.startswith(c[:4]) for c in covered if len(c) >= 4):
+        return True
+    return any(_same_noun(word, c) for c in covered)
+
+
 def _np_frame(np: Any) -> dict[str, Any] | None:
     if not isinstance(np, dict) or not str(np.get("text") or "").strip():
         return None
@@ -699,7 +719,7 @@ def atom_from_clause(sentence: str, rec: dict[str, Any] | None) -> tuple[dict[st
     sub = rec.get("sub") if isinstance(rec.get("sub"), dict) else None
     if sub:
         covered |= _clause_words(str(sub.get("conj") or "") + " " + str(sub.get("text") or ""))
-    missing = sorted(w for w in _clause_words(sentence) if w not in covered and not any(w.startswith(c[:4]) for c in covered if len(c) >= 4))
+    missing = sorted(w for w in _clause_words(sentence) if not _word_covered(w, covered))
     if missing and verb == "live" and set(missing) <= {"live", "lives", "lived"}:
         missing = []
     if str(rec.get("voice") or "") == "passive":

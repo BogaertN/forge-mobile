@@ -1,5 +1,5 @@
 {
-  "version": "4.9.303",
+  "version": "4.9.304",
   "features": [
     {
       "id": "A-01",
@@ -4463,13 +4463,23 @@
         "verify/r4310_suite.js",
         "CONFLICTS.md v4.9.303"
       ]
+    },
+    {
+      "id": "R4311-DEFINITION-GAP",
+      "name": "A quarantined definition is sourced from agreeing publishers",
+      "claim": "Partial",
+      "note": "4.9.304: a short plural copula covers its clause. A held definition whose only candidate is an unsourced shared row is an Athena gap. Speech uses a clause two publishers admitted, and an unsourced pack row stays quarantined.",
+      "proof": [
+        "verify/r4311_suite.js",
+        "CONFLICTS.md v4.9.304"
+      ]
     }
   ],
-  "count": 406,
+  "count": 407,
   "claims": {
     "Implemented": 112,
     "Not feasible on phone": 28,
-    "Partial": 210,
+    "Partial": 211,
     "Missing": 9,
     "Out of scope / parked": 47
   }
