@@ -787,12 +787,12 @@
           continue;
         }
         if (!take || /etymolog|nomenclat|^(names?)$/.test(section)) continue;
-        const parts = line.split(/(?<=[.!?])\s+/);
+        const parts = line.split(/(?<=[.!?;])\s+/);
         for (let p = 0; p < parts.length && kept.length < 24; p++) {
           const raw = parts[p].trim();
           if (raw.length < 24) continue;
           if (!aboutTopic(title, raw) && section === 'lead') continue;
-          if (!aboutTopic(title, raw) && !/^(they|it|this|these|those|some|many|most)\b/i.test(raw)) continue;
+          /* A wanted section of this article is already about the topic. A nest or chick sentence need not repeat the name. */
           const spoken = rewriteTopic(title, raw);
           if (!kept.some(row => row && row.text === spoken)) kept.push({ text: spoken, section: section });
         }

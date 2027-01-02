@@ -44,6 +44,27 @@ function register(C, expect) {
     expect(!/wintered from/.test(told), told);
     expect(/wintered (on|in|to) /.test(told), told);
   });
+  C('R4310', 'diet, nest, and winter frames come from the parse, and a coordinated place stays intact', () => {
+    const f = forge();
+    const clauses = [
+      { text: "Insects, particularly Diptera, form the main part of the dunlin's diet on the nesting grounds.", section: 'diet', open: true },
+      { text: 'The nest is a shallow scrape on the ground lined with vegetation, into which typically four eggs are laid.', section: 'breeding', open: true },
+      { text: 'Dunlins breeding in far northern Europe and Asia are long-distance migrants, wintering south to Africa, southeast and west Asia.', section: 'migration', open: true },
+      { text: 'A dunlin winters south to Africa, southeast Asia and west Asia.', section: 'migration', open: true }
+    ];
+    const frames = B.framesOf('dunlin', clauses, f);
+    expect(frames.some(frame => frame.kind === 'diet' && frame.action === 'feed' && frame.patient === 'insect'), JSON.stringify(frames));
+    expect(frames.some(frame => frame.action === 'nest' && frame.location === 'ground'), JSON.stringify(frames));
+    expect(frames.some(frame => frame.action === 'winter' && frame.location_np && /southeast and west Asia/.test(frame.location_np.text || '')), JSON.stringify(frames));
+    const told = (B.scenePlan('dunlin', clauses, f, frames).sentences || []).join(' ');
+    expect(/fed on insects/.test(told) && /nested on the ground/.test(told), told);
+    expect(/southeast and west Asia/.test(told) && !/southeast and Asia\b/.test(told), told);
+    const named = B.framesOf('dunlin', [{ text: 'A dunlin winters south to Africa, southeast Asia and west Asia.', open: true }], f);
+    const namedTold = (B.scenePlan('dunlin', [], f, named).sentences || []).join(' ');
+    expect(/southeast Asia/.test(namedTold) && /west Asia/.test(namedTold), namedTold);
+    const src = require('fs').readFileSync(require('path').join(ROOT, 'src/dream_branch.js'), 'utf8');
+    expect(!/main part of/.test(src) && !/nest is/.test(src) && !/winteringSentence/.test(src), 'diet, nest, and winter frames are not rewritten from a pattern');
+  });
 }
 if (require.main === module) {
   const rows = [];

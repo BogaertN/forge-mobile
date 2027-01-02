@@ -102,7 +102,9 @@
     if (locName(forge, out.propn)) out.loc = true;
     if (n.num != null && n.num !== '') out.num = str(n.num);
     if (Array.isArray(n.conj)) out.conj = n.conj.map(x => np(x, forge));
+    if (Array.isArray(n.surface) && n.surface.length) out.surface = n.surface.slice();
     if (n.of && typeof n.of === 'object') out.of = np(n.of, forge);
+    if (n.partRel && n.partRel.verb) out.partRel = { kriya: n.partRel.verb.lemma || null, adj: (n.partRel.adj || []).map(a => ({ prep: a.prep || null, role: a.role || null, np: a.np && typeof a.np === 'object' ? np(a.np, forge) : null })) };
     /* A relative clause stays on its antecedent. The antecedent's head is not replaced by the relative's subject. */
     const rel = n.relObj || n.rel;
     if (rel && rel.verb) {
@@ -190,6 +192,10 @@
       if (scaled) return scaled;
     }
     if (!p || !p.clause) return rec;
+    if (p.clause.coord && p.clause.coord.length) {
+      const bits = p.clause.coord.map(cl => { const one = Object.assign({ schema: CLAUSE, text, parsed: false, calls_llm: false }, roles(cl, forge)); if (one.kriya) one.parsed = true; delete one.material; return one; });
+      return Object.assign(rec, { parsed: bits.length > 0 && bits.every(bit => bit.parsed), parses: p.parses, sentences: bits });
+    }
     const r = roles(p.clause, forge);
     const adj = (p.clause.adj || []).map(a => ({ prep: a.prep || null, role: a.role || null, np: a.np && typeof a.np === 'object' ? np(a.np) : null }));
     delete r.material; return Object.assign(rec, r, { parsed: true, parses: p.parses, adjuncts: adj }, openLex ? { lexicon: 'open' } : {});

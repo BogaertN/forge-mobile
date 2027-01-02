@@ -4,7 +4,7 @@
 
 **Where:** The clause split reads the subordinators as words. The simulator plan reads the frame and the tokens. A sense is chosen by resonance with the clause. C_min stays 0.87.
 
-**Resolution:** The sky sentence still splits into the concessive clause, the main clause, and the cause. A divider question still plans a divider. A snipe copula still keeps the game-bird kind.
+**Resolution:** The sky sentence still splits into the concessive clause, the main clause, and the cause. A divider question still plans a divider. A snipe copula still keeps the game-bird kind. A diet, nest, or winter frame is read from the kāraka parse. A coordinated place keeps the noun phrase the parse returned.
 
 ## v4.9.305 — A mechanism receipt is weighed by its gate (Nic, 2 Jan 2027)
 
