@@ -104,6 +104,8 @@ function SelfModel(o) { const lex = o.lex, INF = o.INF;
     return null; }
   return { answer, FACTS, verbClass, adjClass, nounClass };
 }
-const api = { SelfModel, FACTS, SELF_ADJ };
+/* The repository's own creation date. Age is the clock minus this date, in whole years. */
+const CREATED = '2026-10-11T00:00:00Z';
+const api = { SelfModel, FACTS, SELF_ADJ, CREATED };
 if (isNode) module.exports = api; else root.KSelf = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -64,7 +64,8 @@
    "ceramic": {"class": "bulk", "rho": [2400, 2600], "sources": ["toolbox", "crc"]},
    "polyethylene": {"class": "bulk", "rho": [950, 970], "sources": ["toolbox", "crc"]},
    "leather": {"class": "soft", "rho": [860, 900], "sources": ["toolbox", "crc"]},
-   "fabric": {"class": "soft", "rho": [300, 1540], "sources": ["toolbox", "crc"]}
+   "fabric": {"class": "soft", "rho": [300, 1540], "sources": ["toolbox", "crc"]},
+   "cork": {"class": "soft", "rho": [220, 225], "span": [200, 250], "sources": ["crc", "toolbox"]}
   }
  },
  "fluids": {

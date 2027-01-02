@@ -916,6 +916,23 @@ def _density_of(key: str) -> float | None:
     return (float(pair[0]) + float(pair[1])) / 2.0
 
 
+def density_span(key: str) -> tuple[float, float] | None:
+    """A handbook span, or the two figures when they do not agree as one point."""
+    row = _material_rows().get(key) or {}
+    span = row.get("span") if isinstance(row.get("span"), list) else row.get("rho")
+    if not isinstance(span, list) or len(span) != 2:
+        return None
+    try:
+        lo, hi = float(span[0]), float(span[1])
+    except (TypeError, ValueError):
+        return None
+    if lo > hi:
+        lo, hi = hi, lo
+    if not (0 < lo <= hi):
+        return None
+    return lo, hi
+
+
 def _board_m() -> float:
     pair = (_material_table().get("board_m") or [0.018, 0.01905])
     return (float(pair[0]) + float(pair[1])) / 2.0

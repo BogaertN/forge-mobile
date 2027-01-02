@@ -157,7 +157,22 @@ def plan(question: str, frame: dict[str, Any] | None = None, facts: list[dict[st
     kind = reading["kind"]
     key = karaka_key(reading)
     if kind == "scale":
-        return _hold(q, "intervention_unparsed", "kriya", frame_rule="scale_needs_prior")
+        part = reading.get("part") if isinstance(reading.get("part"), dict) else {}
+        kartr = part.get("kartr") if isinstance(part.get("kartr"), dict) else {}
+        named = str(kartr.get("head") or "")
+        if not named:
+            frame = reading.get("frame") if isinstance(reading.get("frame"), dict) else {}
+            cond = frame.get("cond") if isinstance(frame.get("cond"), dict) else {}
+            ck = cond.get("kartr") if isinstance(cond.get("kartr"), dict) else {}
+            named = str(ck.get("head") or "")
+        if not named:
+            skip = {"the", "a", "an", "had", "been", "was", "were", "is", "half", "twice", "as", "tall", "wide", "deep", "high", "long"}
+            for tok in part.get("tokens") or []:
+                word = str((tok or {}).get("w") or "").strip().lower()
+                if word and word not in skip:
+                    named = word
+                    break
+        return _hold(q, "property_missing", "scene", body=named or None, frame_rule="scale_needs_prior")
     if kind == "cfd":
         return _problem(q, "openfoam_cfd", key, case={"speed_m_s": reading.get("speed_m_s"), "text": q[:200]})
     if kind == "qc":
@@ -828,6 +843,15 @@ def _buoyancy_problem(q: str, reading: dict[str, Any], key: str | None) -> dict[
         return _with_body(spanned, reading)
     rho_b, src = _body_density(reading)
     if rho_b is None:
+        from rmc_engine_v1.athena_props import density_span, _WORD_ALIAS
+        key_name = _WORD_ALIAS.get(str(reading.get("patient") or ""), str(reading.get("patient") or ""))
+        span = density_span(key_name)
+        if span:
+            props = dict(reading.get("props") or {})
+            props["density_lo"], props["density_hi"] = span
+            spanned = _interval_problem(q, dict(reading, props=props), key, fluid, rho_f)
+            if spanned is not None:
+                return _with_body(spanned, reading)
         return _hold(q, "property_missing", "density", body=reading.get("patient"), fluid=fluid)
     return _with_body(_problem(q, "buoyancy_ondevice", key, patient=reading.get("patient"), phrase=reading.get("phrase"),
                                fluid=fluid, rho_body=rho_b, rho_fluid=rho_f, density_source=src), reading)

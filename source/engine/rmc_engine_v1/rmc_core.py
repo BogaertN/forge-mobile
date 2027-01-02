@@ -883,10 +883,23 @@ def _run_once(payload: dict[str, Any] | None = None) -> dict[str, Any]:
             if isinstance(named, dict):
                 named = named.get("noun") or named.get("phrase")
             name = str(named or "").strip()
-            reply = "What is the " + slot + ((" of the " + name) if name else "") + "?"
+            if slot == "scene":
+                reply = ("What happened to the " + name + "?") if name else "What happened before that?"
+            else:
+                reply = "What is the " + slot + ((" of the " + name) if name else "") + "?"
             answer_path = "ask"
             gate["disposition"] = "held"
             gate["low_trust_block"] = trust_trace["rule"]
+        if live and not spoken and not reply:
+            from rmc_engine_v1 import question_frame as _qf_unknown
+            frame = _qf_unknown.current() if isinstance(_qf_unknown.current(), dict) else {}
+            names = [str(n).strip() for n in (frame.get("unknown_names") or []) if str(n).strip()]
+            if names:
+                name = names[0]
+                reply = ("Who is " if str(frame.get("wh") or "") == "who" else "What is ") + name + "?"
+                answer_path = "ask"
+                gate["disposition"] = "held"
+                gate["low_trust_block"] = trust_trace["rule"]
         recall_state = (((artifacts.get("trace_spine") or {}).get("memory_recall") or {}).get("memory_state") or {})
         resonance = recall_state.get("resonance") if isinstance(recall_state, dict) else None
         from rmc_engine_v1.resonance_recall import PACKET_SCHEMA, CITE as RESONANCE_CITE

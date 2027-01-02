@@ -1,3 +1,11 @@
+## v4.9.310 — Held-out gaps ask, or answer from the clock and handbook density (Nic, 2 Jan 2027)
+
+**Conflict:** A missing dimension, a material with no point density, a counterfactual with no prior scene, an unknown name, and a self-age question held with no reply or with no derived years.
+
+**Where:** A how-adjective question compiles as a copula. Forge's age is the clock minus the creation date. A handbook density that agrees plans buoyancy. A missing measure, a scale with no prior scene, and an unknown name ask. C_min stays 0.87.
+
+**Resolution:** A cork in water floats from the handbook figures. A how-old question speaks the years. A missing depth, a counterfactual with no earlier scene, and an unknown name ask. A how-tall question about Forge still holds.
+
 ## v4.9.309 — Clause splits and simulator plans read words (Nic, 2 Jan 2027)
 
 **Conflict:** A concessive split, a simulator plan, and a sense choice used regular expressions or a fixed sense order.
