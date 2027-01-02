@@ -908,7 +908,7 @@
     raw = raw.replace(new RegExp('^(?:the\\s+)?' + name + '\\b', 'i'), (/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name);
     raw = raw.replace(new RegExp('\\b(?:a|an|the)\\s+(?:male|female|young)\\s+(?:[a-z-]+\\s+){0,3}' + name + '\\b', 'i'), (/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name);
     const said = raw.match(new RegExp(name + '\\b[\\s\\S]{0,48}?\\b(fly|flies|flew|migrate|migrates|migrated|nest|nests|nested|feed|feeds|fed|wade|wades|waded)\\b([\\s\\S]*)$', 'i'));
-    if (said) raw = (/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name + ' ' + said[1] + said[2];
+    if (said) raw = ((/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name + ' ' + said[1] + said[2]).split(',')[0];
     const parts = raw.split(/,\s+(?=[a-z]+ing\b)|\s+and\s+(?=(?:[a-z]+ing|feed|feeds|live|lives|breed|breeds|migrate|migrates|nest|nests|eat|eats|wade|wades|hunt|hunts|prey|preys|frequent|frequents)\b)/i);
     return parts.map(part => {
       let piece = part.trim().replace(/[.]+$/, '');
