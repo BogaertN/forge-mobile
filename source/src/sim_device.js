@@ -730,7 +730,7 @@
     const text = String(sentence || '').toLowerCase();
     if (!want || !text) return false;
     if (text.indexOf(want) >= 0) return true;
-    return /^(they|it|these|those|their|some|many|most)\b/.test(text);
+    return /^(they|it|its|these|those|their|some|many|most)\b/.test(text);
   }
   function rewriteTopic(topic, sentence) {
     const label = String(topic || '');
@@ -738,12 +738,13 @@
     if (/^(they|these|those)\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + 's' + text.slice(text.indexOf(' '));
     if (/^it\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(2);
     if (/^their\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(5);
+    if (/^its\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(3);
     return text;
   }
   function sectionWanted(title) {
     return /distribution|habitat|migration|movement|behaviour|behavior|feeding|diet|breeding|ecology|reproduction|range|nest|biology/.test(String(title || '').toLowerCase());
   }
-  async function topicSentences(topic) {
+  async function topicSentences(topic, follow) {
     const title = String(topic || '');
     if (!title) return [];
     const url = 'https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&origin=*&titles=' + encodeURIComponent(title.charAt(0).toUpperCase() + title.slice(1));
@@ -774,7 +775,18 @@
           if (kept.indexOf(spoken) < 0) kept.push(spoken);
         }
       }
-      return kept;
+      const alias = kept.map(text => {
+        const hit = String(text).match(/\brefers specifically to the ([a-z]+(?:\s+[a-z]+)?)\b/i);
+        return hit ? hit[1] : '';
+      }).find(Boolean);
+      if (!follow && alias && alias.toLowerCase() !== title.toLowerCase()) {
+        const more = await topicSentences(alias, true);
+        more.forEach(text => {
+          const spoken = String(text).replace(new RegExp(alias, 'ig'), title);
+          if (kept.indexOf(spoken) < 0) kept.push(spoken);
+        });
+      }
+      return kept.slice(0, 24);
     } catch (e) { return []; }
   }
   async function taxonHit(name) {

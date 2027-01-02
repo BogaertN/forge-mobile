@@ -892,9 +892,16 @@
     const lex = forge && forge.lexicon;
     let raw = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/\b\d[\d,]*(?:\.\d+)?\s*(?:km|mi|m|days?)?\b/gi, ' ').replace(/\s+/g, ' ').trim();
     if (!name || !raw) return [];
-    if (raw.toLowerCase().indexOf(name) < 0 && !/^(they|it|these|those|their)\b/i.test(raw) && !/\bdiet consists of\b/i.test(raw)) return [];
-    const diet = raw.match(/\bdiet consists of (.+)$/i);
+    if (raw.toLowerCase().indexOf(name) < 0 && !/^(they|it|its|these|those|their)\b/i.test(raw) && !/\bdiet consists(?: mainly)? of\b/i.test(raw)) return [];
+    if (/^its\b/i.test(raw)) raw = 'A ' + name + raw.slice(3);
+    const diet = raw.match(/\bdiet consists(?: mainly)? of (.+)$/i) || raw.match(/\bfeeds?(?: mainly)? on (.+)$/i) || raw.match(/\bprey(?:s|ed)? upon (.+)$/i) || raw.match(/\bsearches for (.+)$/i);
     if (diet) return ['A ' + name + ' feeds on ' + diet[1].replace(/[.]+$/, '')];
+    const found = raw.match(/\b(?:are|is|can be) found (on|in) ([^.]+)/i);
+    if (found) {
+      const place = found[2].match(/\b(coasts?|marshes|marsh|bogs?|swamps?|meadows?|rivers?|ponds?|shores?|wetlands?|reeds?|mud)\b/i);
+      return ['A ' + name + ' lives ' + found[1].toLowerCase() + ' ' + (place ? place[1] : found[2].replace(/,.*$/, '').replace(/ worldwide.*$/i, ''))];
+    }
+    if (/\bground-nesting\b/i.test(raw) || /\bnests? of\b/i.test(raw) || /\bscrapes in the ground\b/i.test(raw)) return ['A ' + name + ' nests on the ground'];
     if (/^their\b/i.test(raw)) raw = 'A ' + name + raw.slice(5);
     const plural = new RegExp('^(?:the\\s+)?' + name + 's\\b', 'i');
     if (plural.test(raw)) {
@@ -939,7 +946,7 @@
         bits.forEach(bit => {
           if (!bit || bit.parsed === false) return;
           const frame = frameFromClause(String(topic || '').toLowerCase(), variant, bit, row);
-          if (!frame || /^(be|have|tend|distinguish|can|consist)$/.test(frame.action)) return;
+          if (!frame || /^(be|have|tend|distinguish|can|consist|range|vary|know)$/.test(frame.action)) return;
           if (frame.kind === 'event' && !frame.location && !frame.patient && !frame.time) return;
           if (frames.every(old => old.text !== frame.text && !(old.action === frame.action && old.location === frame.location && old.patient === frame.patient))) frames.push(frame);
         });
