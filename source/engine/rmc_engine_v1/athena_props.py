@@ -180,22 +180,89 @@ def _children() -> dict[str, list[str]]:
     return kids
 
 
-def _known_heights() -> dict[str, float]:
-    """Admitted typical heights of named bodies. A radius is the diameter, the body's own extent."""
-    path = Path(__file__).resolve().parent / "physical_defaults.json"
+_SIZE_WORLD: dict[str, dict[str, Any]] = {}
+
+
+def _height_samples(head: str, http: Http = _http) -> dict[str, list[float]]:
+    """Heights two publishers actually measured for this kind. A median is not invented here."""
+    want = str(head or "").strip().lower()
+    found: dict[str, list[float]] = {}
+    if not want:
+        return found
+    q = urllib.parse.quote(want)
     try:
-        bodies = (json.loads(path.read_text(encoding="utf-8")).get("bodies") or {})
-    except (OSError, json.JSONDecodeError):
-        return {}
-    out = {}
-    for name, body in bodies.items():
-        if not isinstance(body, dict):
-            continue
-        if isinstance(body.get("height"), (int, float)):
-            out[str(name)] = float(body["height"])
-        elif isinstance(body.get("radius"), (int, float)):
-            out[str(name)] = 2.0 * float(body["radius"])
-    return out
+        search = json.loads(http(f"https://api.vam.ac.uk/v2/objects/search?q={q}&page_size=8"))
+        vals = []
+        for hit in (search.get("records") or [])[:6]:
+            sysn = hit.get("systemNumber")
+            if not sysn:
+                continue
+            obj = json.loads(http(f"https://api.vam.ac.uk/v2/object/{urllib.parse.quote(str(sysn))}"))
+            rec = obj.get("record") or {}
+            title = " ".join(str(rec.get(k) or hit.get(k) or "") for k in ("_primaryTitle", "objectType"))
+            if want not in title.lower() or _SKIP.search(title):
+                continue
+            for d in rec.get("dimensions") or []:
+                if str(d.get("dimension") or "").lower() not in ("height", "h"):
+                    continue
+                metres = _cm(_num_text(d.get("value")) or -1, str(d.get("unit") or ""))
+                if metres and metres > 0:
+                    vals.append(metres)
+        if vals:
+            found["vam"] = vals
+    except Exception:
+        pass
+    try:
+        data = json.loads(http("https://api.artic.edu/api/v1/artworks/search?q=" + q + "&limit=20&fields=id,title,dimensions,classification_title,artwork_type_title")).get("data") or []
+        vals = []
+        for art in data:
+            title = str(art.get("title") or "")
+            if want not in title.lower() or _SKIP.search(title):
+                continue
+            text = str(art.get("dimensions") or "")
+            cm = re.findall(r"(\d+(?:\.\d+)?)\s*×\s*(\d+(?:\.\d+)?)(?:\s*×\s*(\d+(?:\.\d+)?))?\s*cm", text)
+            if not cm:
+                continue
+            metres = float(cm[0][0]) / 100.0
+            if metres > 0:
+                vals.append(metres)
+        if vals:
+            found["artic"] = vals
+    except Exception:
+        pass
+    return found
+
+
+def size_facts(head: str) -> dict[str, Any]:
+    """Admitted size facts for a kind. The world model is read first. Athena gathers only when it is empty."""
+    key = str(head or "").strip().lower()
+    cached = _SIZE_WORLD.get(key)
+    if cached:
+        return cached
+    samples = _height_samples(key)
+    publishers = sorted(samples)
+    heights = [h for pub in publishers for h in samples[pub]]
+    row = {
+        "head": key,
+        "publishers": publishers,
+        "heights": heights,
+        "admitted": len(publishers) >= 2 and len(heights) >= 2,
+        "calls_llm": False,
+    }
+    if row["admitted"]:
+        _SIZE_WORLD[key] = row
+    return row
+
+
+def gilligan_scale(height: float, facts: dict[str, Any]) -> dict[str, Any]:
+    """Gilligan's outlier check. A height outside the measured range is a counterexample."""
+    heights = [float(h) for h in (facts.get("heights") or []) if isinstance(h, (int, float))]
+    if not facts.get("admitted") or len(heights) < 2:
+        return {"ok": False, "reason": "unverifiable_scale", "calls_llm": False}
+    lo, hi = min(heights), max(heights)
+    if height < lo or height > hi:
+        return {"ok": False, "reason": "counterexample", "lo": lo, "hi": hi, "calls_llm": False}
+    return {"ok": True, "reason": "inside_measured_range", "lo": lo, "hi": hi, "calls_llm": False}
 
 
 def _syn_lemmas() -> dict[str, list[str]]:
@@ -308,16 +375,12 @@ def kind_accepts(head: str, rows: list[dict[str, Any]]) -> bool:
             sid = sids[i]
             physical_lemmas = set(_chain_lemmas(sid))
             break
-    samples = _family_heights(sid, head) if sid else None
-    if samples:
-        return _fits(height, samples)
-    # No measured kin. A structure, or a physical sense that is not a furnishing, is held
-    # rather than given an invented metre cutoff. A seat or a table keeps the height.
     if structure:
         return False
     if abstract and not (physical_lemmas & {"furniture", "seat", "tableware", "vessel", "container", "furnishing"}):
         return False
-    return True
+    # Only a measured range from two publishers admits or rejects. No range is unverifiable, so the claim is held.
+    return gilligan_scale(height, size_facts(head)).get("ok") is True
 
 
 def gilligan(facts: list[dict[str, Any]]) -> dict[str, Any]:
@@ -594,7 +657,7 @@ def _from_dim_text(text: str) -> dict[str, float]:
     return out
 
 
-# Densities live in physical_defaults.json with two handbook figures and a class
+# Handbook density rows are not loaded on the answer path. A class
 # (wood, metal, bulk, soft). A pair is used only when the two figures agree within REL.
 _WORD_ALIAS = {
     "wooden": "oak", "wood": "oak", "timber": "oak",
@@ -605,13 +668,12 @@ _WORD_ALIAS = {
 
 
 def _material_table() -> dict[str, Any]:
-    from rmc_engine_v1.sim_scene import defaults
-    return (defaults().get("materials") or {})
+    return {}
 
 
 def _material_rows() -> dict[str, dict[str, Any]]:
-    return dict((_material_table().get("rows") or {}))
-# Board thickness is physical_defaults.materials.board_m (18 mm and 19.05 mm).
+    return {}
+# Board thickness is not a measured fact.
 
 
 def _one_record(rec: dict[str, Any]) -> dict[str, float]:
@@ -676,51 +738,12 @@ def _density_figures(key: str) -> tuple[float, float] | None:
 
 def _fluid_bounds(name: str) -> tuple[float, float] | None:
     return None
-   
-    """The fluid's two agreeing handbook figures. The comparison uses the whole pair."""
-    from rmc_engine_v1.sim_scene import defaults
-    key = _WORD_ALIAS.get(str(name or "").lower(), str(name or "").lower())
-    row = ((defaults().get("fluids") or {}).get("rows") or {}).get(key) or {}
-    pair = row.get("rho") or []
-    if len(pair) != 2 or not _agree_num(float(pair[0]), float(pair[1]), REL):
-        return None
-    a, b = float(pair[0]), float(pair[1])
-    return (min(a, b), max(a, b))
 
 
 def density_from_words(words: list[str] | None) -> dict[str, Any]:
     """A material named by the lexicon or the question, only when each handbook pair agrees.
     A class whose members disagree returns their interval. Nothing here is a stored fact."""
     return {"ok": False, "ambiguous": False, "span": False, "fact": False, "may_store_as_fact": False, "calls_llm": False, "reason": "handbook_table"}
-    rows = _material_rows()
-    keys: list[str] = []
-    classes: list[str] = []
-    for word in words or []:
-        w = str(word or "").lower()
-        if not w:
-            continue
-        key = _WORD_ALIAS.get(w, w)
-        if key in rows and _density_figures(key) and key not in keys:
-            keys.append(key)
-        elif any(str((row or {}).get("class") or "") == w for row in rows.values()) and w not in classes:
-            classes.append(w)
-    if not keys and len(classes) == 1:
-        keys = [k for k, row in rows.items() if str((row or {}).get("class") or "") == classes[0] and _density_figures(k)]
-    figures = [(k, _density_figures(k)) for k in keys]
-    figures = [(k, span) for k, span in figures if span]
-    if not figures:
-        return {"ok": False, "ambiguous": False, "span": False, "fact": False, "may_store_as_fact": False, "calls_llm": False}
-    lo = min(span[0] for _, span in figures)
-    hi = max(span[1] for _, span in figures)
-    named = [k for k, _ in figures]
-    klass = classes[0] if classes else None
-    if lo and (hi - lo) / lo > REL:
-        return {"ok": False, "ambiguous": True, "span": True, "lo": lo, "hi": hi, "materials": named, "class": klass,
-                "fact": False, "may_store_as_fact": False, "calls_llm": False}
-    rho = sum((span[0] + span[1]) / 2.0 for _, span in figures) / len(figures)
-    material = named[0] if len(named) == 1 else (klass or named[0])
-    return {"ok": True, "ambiguous": False, "span": False, "rho": rho, "material": material, "fact": False,
-            "may_store_as_fact": False, "calls_llm": False}
 
 
 def agree_density(rows: list[dict[str, Any]] | None, fluid: str = "") -> dict[str, Any]:
@@ -936,9 +959,8 @@ def density_span(key: str) -> tuple[float, float] | None:
     return lo, hi
 
 
-def _board_m() -> float:
-    pair = (_material_table().get("board_m") or [0.018, 0.01905])
-    return (float(pair[0]) + float(pair[1])) / 2.0
+def _board_m() -> float | None:
+    return None
 
 
 def _class_of(key: str) -> str:
@@ -955,28 +977,7 @@ def _shell_mass(measures: dict[str, float], density: float, board: float | None 
 
 
 def _mass_from_materials(measures: dict[str, float], keys: list[str]) -> float | None:
-    """Wood shell, plus a metal frame when the record names a metal, else a bulk volume.
-    Fabric and any pair whose handbooks disagree are left out."""
-    woods = [k for k in keys if _class_of(k) == "wood" and _density_of(k)]
-    metals = [k for k in keys if _class_of(k) == "metal" and _density_of(k)]
-    bulks = [k for k in keys if _class_of(k) in ("bulk", "soft") and _density_of(k)]
-    h, w, d = measures.get("height"), measures.get("width"), measures.get("depth")
-    board = _board_m()
-    wood_rho = (sum(_density_of(k) or 0 for k in woods) / len(woods)) if woods else None
-    metal_rho = (sum(_density_of(k) or 0 for k in metals) / len(metals)) if metals else None
-    if wood_rho and h and w and d:
-        shell = _shell_mass(measures, wood_rho, board) or 0.0
-        if metal_rho:
-            # Four corner posts of square board section, plus one face plate of board thickness.
-            posts = 4.0 * float(h) * board * board * metal_rho
-            plate = float(h) * float(w) * board * metal_rho
-            return shell + posts + plate
-        return shell
-    if metal_rho and not wood_rho:
-        return _shell_mass(measures, metal_rho, board)
-    if bulks and h and w and d and not woods and not metals:
-        rho = sum(_density_of(k) or 0 for k in bulks) / len(bulks)
-        return float(h) * float(w) * float(d) * rho
+    """A mass is not computed from a handbook density or a board thickness."""
     return None
 
 
@@ -1065,33 +1066,19 @@ def resolve_objects(phrase: str, sides: list[dict[str, Any]], head: str | None =
             medians.append((sid, url, med))
     rows = agree_objects(label, medians, ARTIFACT_REL) if len(medians) >= 2 else []
     spoken = " ".join(words)
-    if rows and not any(r["property"] == "mass" for r in rows):
-        by = {r["property"]: r for r in rows}
-        geom = {k: by[k]["value"] for k in ("height", "width", "depth") if k in by}
-        # A shell mass needs a depth that two publishers already agreed. One publisher's depth is not copied across.
-        mass = _mass_from_materials(geom, species_all) if "depth" in by and "height" in by and "width" in by else None
-        if mass and mass > 0:
-            pubs: list[dict[str, Any]] = []
-            seen: set[tuple[Any, Any]] = set()
-            for prop in ("height", "width", "depth"):
-                for p in by[prop]["publishers"]:
-                    ident = (p.get("id"), p.get("url"))
-                    if ident in seen:
-                        continue
-                    seen.add(ident)
-                    pubs.append(p)
-            pubs.append(_pub("toolbox", PUBLISHERS["toolbox"]["license_url"]))
-            pubs.append(_pub("wooddb", PUBLISHERS["wooddb"]["license_url"]))
-            rows.append(_fact(label, "mass", round(mass, 1), "kg", pubs))
     for row in rows:
         row["average"] = True
         row["phrase"] = spoken
         row["head"] = label
-    if not rows or not any(r["property"] == "mass" for r in rows) or not any(r["property"] == "height" for r in rows):
+    if not rows or not any(r["property"] == "height" for r in rows):
         return empty
     packed = gilligan(rows)
-    packed["ask"] = False
     packed["word"] = spoken
+    if not any(r["property"] == "mass" for r in rows):
+        packed["ask"] = True
+        packed["held"] = [{"head": label, "property": "mass", "reason": "two_publishers_required"}]
+        return packed
+    packed["ask"] = False
     return packed
 
 

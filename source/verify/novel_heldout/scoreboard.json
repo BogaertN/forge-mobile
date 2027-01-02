@@ -323,6 +323,12 @@
       "single": { "spoke": 37, "held": 11, "n": 48 },
       "composite": { "spoke": 16, "held": 6, "n": 22 },
       "note": "Standing single is 37 spoke and 11 held. Self-age speaks from the first recorded commit. Buoyancy asks for a density until two publishers admit it. The other holds ask for a missing depth or shape, a prior scene, or an unknown name. Composite was not re-run after the density gate."
+    },
+    {
+      "version": "4.9.311",
+      "single": { "spoke": 27, "held": 21, "n": 48 },
+      "composite": { "spoke": 11, "held": 11, "n": 22 },
+      "note": "Standing single is 27 spoke and 21 held. The after_310 snapshot still spoke handbook phase, density, formula, and orbit answers; those now ask. A cabinet mass is not invented. A push point is the lexicon extreme. Composite is 11 spoke and 11 held."
     }
   ]
 }

@@ -611,6 +611,7 @@ async function say(text) { if (lexState.core === 'loading') { queue.push(text); 
   /* 4.9.209 (Nic plan, Release A item 2): an admitted answer writes nothing. No session RAM, no receipt store, no Supabase.
    * The engine's proposal waits for "remember …" or the Remember tap (rememberAnswer). */
   /* 4.9.229's after-the-engine sense ask moved above the engine run (4.9.235): the meaning is asked first, never after an answer. */
+  const askedBack = !!(row && row.answer_path === 'ask' && row.reply);
   const admitted = !!(row && row.product_reply && row.reply);
   if (window.KRKMLive && window.KQFrame) {
     let qclause = null;
@@ -648,7 +649,7 @@ async function say(text) { if (lexState.core === 'loading') { queue.push(text); 
   const relTag = rel ? '<span class="tag" data-echo-relation="' + esc(rel.asked) + '" data-echo-realised="' + relState + '"' + (panini ? ' data-echo-panini="' + panini + '"' : '') + '>' + esc(rel.asked) + (relState === 'yes' ? ' realised' : relState === 'no' ? ' not realised' : '') + '</span>' : '';
   const admit = row && row.admit && row.admit.disposition;
   const gap = !admitted && askCtx.sim && window.KSimDevice && KSimDevice.propertyHold ? KSimDevice.propertyHold(askCtx.sim) : '';
-  const body = admitted ? esc(row.reply).replace(/\n/g, '<br>') : 'Held. No answer was admitted. route ' + esc(row && row.route) + ' · drift ' + esc(row && row.drift) + ' · C ' + esc(row && row.coherence) + ' · echo ' + esc(echo.score) + ' ' + (echo.pass ? 'pass' : 'fail') + ' · admit ' + esc(admit) + (row && row.admit && row.admit.drift_region ? ' · drift region ' + esc(row.admit.drift_region) : '') + '.' + (gap ? ' <span data-sim-hold="gap">' + esc(gap) + '</span>' : '') + (row && row.sim && row.sim.home_pc_required && window.KSimDevice ? ' <span data-sim-hold="home_pc">' + esc(KSimDevice.holdNote(askCtx.sim)) + '</span>' : '');
+  const body = admitted || askedBack ? esc(row.reply).replace(/\n/g, '<br>') : 'Held. No answer was admitted. route ' + esc(row && row.route) + ' · drift ' + esc(row && row.drift) + ' · C ' + esc(row && row.coherence) + ' · echo ' + esc(echo.score) + ' ' + (echo.pass ? 'pass' : 'fail') + ' · admit ' + esc(admit) + (row && row.admit && row.admit.drift_region ? ' · drift region ' + esc(row.admit.drift_region) : '') + '.' + (gap ? ' <span data-sim-hold="gap">' + esc(gap) + '</span>' : '') + (row && row.sim && row.sim.home_pc_required && window.KSimDevice ? ' <span data-sim-hold="home_pc">' + esc(KSimDevice.holdNote(askCtx.sim)) + '</span>' : '');
   /* 4.9.237 outward compile: the shown reply is R_t (src/rmc_core.js outwardCompile); the source premises are kept as cited quotes */
   const oc = row && row.outward_compile;
   const ocTag = oc ? '<span class="tag" data-outward="' + esc(oc.applied ? oc.mode : (oc.rule || oc.mode || 'none')) + '">' + (oc.applied ? 'outward ' + esc(oc.mode) : esc(oc.rule || ('outward ' + (oc.mode || 'none')))) + '</span>' : '';

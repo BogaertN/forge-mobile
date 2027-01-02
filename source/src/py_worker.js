@@ -94,6 +94,18 @@ async function mountEngine(o) {
     const parts = ('/engine/' + rel).split('/'); const file = parts.pop(); py.FS.mkdirTree(parts.join('/')); py.FS.writeFile(parts.concat(file).join('/'), src);
   }
   py.runPython('import sys\nsys.path.insert(0, "/engine") if "/engine" not in sys.path else None');
+  const marker = 'py/rmc_engine_bundle.json';
+  const at = String(o.bundleUrl || '').lastIndexOf(marker);
+  const dataBase = at >= 0 ? o.bundleUrl.slice(0, at) : '';
+  if (dataBase && !py.FS.analyzePath('/data/lexicon.json').exists) {
+    py.FS.mkdirTree('/data');
+    for (const name of ['lexicon.json', 'lexicon-ext.json', 'lexicon-pro.json']) {
+      try {
+        const res = await fetch(dataBase + name, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'force-cache' });
+        if (res.ok) py.FS.writeFile('/data/' + name, new Uint8Array(await res.arrayBuffer()));
+      } catch (e) { /* a missing lexicon leaves the point and the surface unnamed */ }
+    }
+  }
 }
 async function rmcAsk(arg) {
   if (!py) await init({ base: arg.base, sri: arg.sri, pint: false, sympy: false, rmc: null, libs: arg.libs });

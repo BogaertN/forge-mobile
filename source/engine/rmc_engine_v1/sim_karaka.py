@@ -331,9 +331,10 @@ def _slope_deg(part: dict[str, Any]) -> float | None:
 
 
 def _point(part: dict[str, Any]) -> str | None:
+    from rmc_engine_v1.sim_scene import point_fraction
     for a in _adjs(part):
         h = _head(a.get("np"))
-        if h in _POINT:
+        if h and point_fraction(h) is not None:
             return h
     return None
 
@@ -826,27 +827,14 @@ _GEOM_PROPS = {"mass", "height", "width", "depth"}
 
 
 def _push_points() -> set[str]:
-    try:
-        from rmc_engine_v1.sim_scene import defaults
-        return {str(k).lower() for k in (defaults().get("points") or {})}
-    except Exception:
-        return set()
+    from rmc_engine_v1.sim_scene import point_fraction
+    return {name for name in _POINT if point_fraction(name) is not None}
 
 
 def _neutral_point() -> str | None:
-    """The point the rigid-body table treats as halfway up. Not a topic word."""
-    try:
-        from rmc_engine_v1.sim_scene import defaults
-        points = defaults().get("points") or {}
-    except Exception:
-        return None
-    for name, frac in points.items():
-        try:
-            if abs(float(frac) - 0.5) < 1e-9:
-                return str(name).lower()
-        except (TypeError, ValueError):
-            continue
-    return None
+    """The middle of the body, from the lexicon definition of middle."""
+    from rmc_engine_v1.sim_scene import point_fraction
+    return "middle" if point_fraction("middle") == 0.5 else None
 
 
 def questions_for_rows(rows: list[dict[str, Any]] | None) -> list[str]:

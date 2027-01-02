@@ -3,7 +3,7 @@
 The question's intervention (cause_effect.intervention_of) is read as a kāraka frame: kriyā = the action (push, drop,
 throw), karma = the body (its noun + shape adjectives), adhikaraṇa = the surface it stands on, and the point the
 force is applied at (top / bottom / middle / a stated height). Dimensions, mass and friction come from the question
-when stated, else from physical_defaults.json (sourced, labelled default in the scene). Nothing here predicts an
+when stated, or when two publishers or a measured receipt supplied them. Nothing here predicts an
 outcome: the scene goes to the Simulation Router, whose solver measures it. A scene that misses what a solver needs
 (no body, no application point for a push, an unknown noun) is returned as a hold with the missing slot named.
 No model. Pure Python (runs in Pyodide and on the backend runner).
@@ -16,7 +16,11 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA = "FORGE-SIM-SCENE/v1"
-_DEFAULTS: dict[str, Any] | None = None
+# CODATA standard gravity. The only physical constant this compiler keeps, and only as this cited record.
+GRAVITY = {"value": 9.80665, "unit": "m/s^2", "source": "CODATA standard gravity g = 9.80665 m/s^2"}
+# FORGE push convention, not a measured property: the same steady horizontal force on every surface.
+PUSH = {"margin": 1.25, "duration_s": 0.5, "note": "FORGE push convention: a steady horizontal force at the stated point, 1.25 x the smallest force that would start the body moving, for 0.5 s. The solver decides which way it moves."}
+_LEX: dict[str, Any] | None = None
 
 _UNITS = {"m": 1.0, "meter": 1.0, "meters": 1.0, "metre": 1.0, "metres": 1.0, "cm": 0.01, "centimeter": 0.01,
           "centimeters": 0.01, "centimetre": 0.01, "centimetres": 0.01, "mm": 0.001, "millimeters": 0.001,
@@ -28,11 +32,81 @@ _DROP = {"drop", "release", "let"}
 _THROW = {"throw", "launch", "toss", "fire", "kick"}
 
 
-def defaults() -> dict[str, Any]:
-    global _DEFAULTS
-    if _DEFAULTS is None:
-        _DEFAULTS = json.loads((Path(__file__).with_name("physical_defaults.json")).read_text(encoding="utf-8"))
-    return _DEFAULTS
+def _words(text: str) -> list[str]:
+    out: list[str] = []
+    cur: list[str] = []
+    for ch in str(text or "").lower():
+        if "a" <= ch <= "z":
+            cur.append(ch)
+        elif cur:
+            out.append("".join(cur))
+            cur = []
+    if cur:
+        out.append("".join(cur))
+    return out
+
+
+def _lexicon() -> dict[str, Any]:
+    """The sourced WordNet files. Core, then extended, then the complete tier."""
+    global _LEX
+    if _LEX is not None:
+        return _LEX
+    merged: dict[str, Any] = {"L": {}}
+    roots = [Path(__file__).resolve().parents[2] / "data", Path("/data"), Path.cwd() / "data"]
+    for root in roots:
+        for name in ("lexicon.json", "lexicon-ext.json", "lexicon-pro.json"):
+            path = root / name
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            for word, row in (data.get("L") or {}).items():
+                merged["L"].setdefault(str(word).lower(), row)
+    _LEX = merged
+    return merged
+
+
+def _glosses(word: str) -> list[str]:
+    key = "center" if str(word or "").lower() == "centre" else str(word or "").lower()
+    row = (_lexicon().get("L") or {}).get(key)
+    out: list[str] = []
+    if not isinstance(row, list):
+        return out
+    for block in row:
+        if not isinstance(block, list) or len(block) < 2:
+            continue
+        for sense in block[1] or []:
+            if isinstance(sense, list) and len(sense) >= 3 and sense[2]:
+                out.append(str(sense[2]))
+    return out
+
+
+def point_fraction(name: str | None) -> float | None:
+    """A push point is a place on the body. The lexicon definition names the extreme or the middle."""
+    if not name:
+        return None
+    glosses = _glosses(name)
+    if not glosses:
+        return None
+    words = set()
+    text = " ".join(glosses).lower()
+    for gloss in glosses:
+        words.update(_words(gloss))
+    if "highest" in words or "uppermost" in words or "topmost" in words or "upper part" in text:
+        return 1.0
+    if "lowest" in words or "lower side" in text or "lowest part" in text or "lowest support" in text:
+        return 0.0
+    if "central" in words or "middle" in words or "intermediate" in words:
+        return 0.5
+    return None
+
+
+def surface_name(name: str | None) -> str | None:
+    """The parse already named the support. The lexicon must define that noun."""
+    key = str(name or "").strip().lower()
+    if not key or not _glosses(key):
+        return None
+    return key
 
 
 def _stem(w: str) -> str:
@@ -56,11 +130,11 @@ def _hold(reason: str, missing: str, question: str, **extra: Any) -> dict[str, A
             "question": question, "calls_llm": False, **extra}
 
 
-def _props_body(noun: str, props: dict[str, Any], D: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+def _props_body(noun: str, props: dict[str, Any], D: dict[str, Any] | None = None) -> tuple[dict[str, Any] | None, str | None]:
     """Stated or remembered quantities, then Athena's agreed averages, then the small reference set.
     A number that was not stated and not agreed is not filled in."""
     given = {k: props.get(k) for k in ("shape", "height", "width", "depth", "radius", "mass") if props.get(k) not in (None, "")}
-    # A typical size in physical_defaults.bodies is not a measured fact. Missing measures stay missing.
+    # A typical size is not a measured fact. Missing measures stay missing.
     shape = props.get("shape")
     if shape not in ("box", "cylinder", "sphere"):
         if props.get("radius") and not props.get("height"):
@@ -124,18 +198,16 @@ def scene_from_reading(reading: dict[str, Any]) -> dict[str, Any]:
     verb = str(reading.get("verb") or kind)
     body_noun = str(reading.get("patient") or "")
     adjs = [a for a in (reading.get("adjectives") or [])]
-    D = defaults()
     props = dict(reading.get("props") or {}) if isinstance(reading.get("props"), dict) else {}
     provenance = dict(props.pop("_provenance", {}) or {})
     for key in reading.get("stated_keys") or []:
         provenance[str(key)] = "stated"
     # A stated height and mass do not invent a footprint. A missing width or depth stays missing.
-    base, missing = _props_body(body_noun, props, D)
+    base, missing = _props_body(body_noun, props)
     if base is None:
         if body_noun in ("it", "them", "that", "this"):
             return _hold("unresolved_pronoun", "karma", q)
-        return _hold("unknown_body" if missing in (None, "shape") and body_noun not in D["bodies"] and not props else "property_missing",
-                     missing or "karma", q, body=body_noun, phrase=reading.get("phrase"),
+        return _hold("property_missing", missing or "karma", q, body=body_noun, phrase=reading.get("phrase"),
                      patient_text=reading.get("patient_text"), looked_up=sorted(k for k in props if k not in ("average", "phrase")))
     defaulted = [] if props else ["shape", "dimensions", "mass"]
     if props:
@@ -155,11 +227,7 @@ def scene_from_reading(reading: dict[str, Any]) -> dict[str, Any]:
     surface = reading.get("surface")
     mu, mu_src = None, "default"
     if surface:
-        hit = None
-        for key in sorted(D["surfaces"], key=len, reverse=True):
-            if surface == key or surface.endswith(" " + key):
-                hit = key
-                break
+        hit = surface_name(surface)
         if hit is None:
             return _hold("unknown_surface", "adhikarana", q, surface=surface)
         surface = hit
@@ -175,9 +243,9 @@ def scene_from_reading(reading: dict[str, Any]) -> dict[str, Any]:
     scene: dict[str, Any] = {
         "schema": SCHEMA, "ok": True, "status": "compiled", "question": q, "intervention_raw": raw,
         "intervention_key": karaka_key(reading), "action": kind, "verb": verb, "body": body,
-        "surface": {"name": surface, "mu": mu, "mu_source": mu_src}, "gravity": D["gravity"],
-        "defaulted": defaulted, "measure_provenance": _provenance(body, provenance, (D.get("bodies") or {}).get(body_noun)),
-        "sources": D["sources"], "calls_llm": False,
+        "surface": {"name": surface, "mu": mu, "mu_source": mu_src}, "gravity": GRAVITY["value"],
+        "defaulted": defaulted, "measure_provenance": _provenance(body, provenance, None),
+        "sources": {"gravity": GRAVITY["source"]}, "calls_llm": False,
         "karaka": {"kriya": verb, "karma": body_noun, "adhikarana": surface, "voice": part.get("voice") or "active"},
         "via": "karaka_frame",
     }
@@ -189,10 +257,11 @@ def scene_from_reading(reading: dict[str, Any]) -> dict[str, Any]:
             scene["point"] = {"name": "center", "fraction": 0.5, "source": "sphere"}
         else:
             point_name = reading.get("point")
-            if point_name not in D["points"]:
+            fraction = point_fraction(point_name)
+            if fraction is None:
                 return _hold("application_point_missing", "point", q, body=body, surface=scene["surface"], gravity=scene["gravity"], action="push", slope_deg=scene.get("slope_deg"))
-            scene["point"] = {"name": point_name, "fraction": D["points"][point_name], "source": "physical_defaults.points"}
-        scene["push"] = dict(D["push"])
+            scene["point"] = {"name": point_name, "fraction": fraction, "source": "lexicon"}
+        scene["push"] = dict(PUSH)
         scene["push_reference_mu"] = mu
     elif kind == "drop":
         from rmc_engine_v1.sim_karaka import _qty, _UNIT_M

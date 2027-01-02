@@ -100,6 +100,37 @@ T('the phone Python bundle is the engine the page loads, and it matches source',
   const loaded = runBundle('import rmc_engine_v1.sim_device as S, inspect, json\nprint(json.dumps({"file": inspect.getfile(S)}))');
   expect(String(loaded.file || '').indexOf(phoneEngine()) === 0, loaded.file);
 });
+T('the phone ask path asks Zorland, the crate depth, and what happened to the crate', () => {
+  const f = forge();
+  const Senses = require(ROOT + '/src/senses.js');
+  const app = fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8');
+  expect(/answer_path === 'ask'/.test(app) && /admitted \|\| askedBack/.test(app), 'the page shows an ask reply that is not an admitted fact');
+  const zorQ = 'What is the capital of Zorland?';
+  const zorFrame = Q.compile(zorQ, f);
+  const zorPayload = require(ROOT + '/src/rmc_core.js').withClauses({ question: zorQ, frame: zorFrame, live: true, memory: { phone: [], pools: [] } }, Q, f);
+  const zor = runBundle('import json,sys\nfrom rmc_engine_v1.rmc_core import run\nprint(json.dumps(run(json.load(sys.stdin))))', JSON.stringify(zorPayload));
+  expect(zor.answer_path === 'ask' && /What is Zorland/.test(zor.reply || '') && zor.product_reply !== true, JSON.stringify({ reply: zor.reply, path: zor.answer_path }));
+  function phoneAsk(q) {
+    const frame = Q.compile(q, f);
+    const planned = runBundle('import json,sys\nfrom rmc_engine_v1.sim_device import plan\nrow=json.load(sys.stdin)\nprint(json.dumps(plan(row["q"], row["frame"])))', JSON.stringify({ q, frame }));
+    const part = frame.conditional && frame.cond ? frame.cond : frame;
+    const word = (part && part.karma && part.karma.head) || planned.body || '';
+    const ask = { kind: 'sim', missing: planned.missing, word: word };
+    return { planned, text: Senses.askText(ask, false), karma: part && part.karma && part.karma.text };
+  }
+  const crate = phoneAsk('What happens if I push a crate that is 0.5 meters tall and 0.3 meters wide at the top?');
+  expect(crate.karma === 'a crate' && crate.text === 'What is the depth of the crate?', JSON.stringify(crate));
+  const counter = phoneAsk('What if the crate had been half as tall?');
+  expect(counter.planned.missing === 'scene' && counter.text === 'What happened to the crate?', JSON.stringify(counter));
+});
+T('a push point comes from the lexicon, and a cabinet mass is not invented', () => {
+  const scene = runBundle('import json\nfrom rmc_engine_v1.sim_scene import scene_from_reading\nreading={"question":"push","kind":"push","verb":"push","patient":"crate","point":"top","surface":"table","props":{"shape":"box","height":0.5,"width":0.3,"depth":0.4,"mass":2,"mu":0.3},"part":{}}\nprint(json.dumps(scene_from_reading(reading)))');
+  expect(scene.ok === true && scene.point && scene.point.fraction === 1 && scene.point.source === 'lexicon' && scene.gravity === 9.80665, JSON.stringify(scene.point || scene));
+  const src = fs.readFileSync(path.join(ROOT, 'engine/rmc_engine_v1/sim_scene.py'), 'utf8') + fs.readFileSync(path.join(ROOT, 'engine/rmc_engine_v1/athena_props.py'), 'utf8');
+  expect(src.indexOf('physical_defaults.json') < 0, 'answer path still names the defaults file');
+  const mass = runBundle('import json\nfrom rmc_engine_v1.athena_props import resolve_objects\ndef side(sid):\n    return {"id": sid, "url": "https://"+sid+".example/x", "records": [{"title":"cabinet","objectType":"cabinet","materials":["oak"],"dimensions":[{"dimension":"Height","value":100,"unit":"cm","part":""},{"dimension":"Width","value":80,"unit":"cm","part":""},{"dimension":"Depth","value":40,"unit":"cm","part":""}]}]}\nout = resolve_objects("cabinet", [side("vam"), side("cleveland")], "cabinet", True)\nprint(json.dumps({"mass": [r.get("property") for r in out.get("ok") or [] if r.get("property")=="mass"], "held": (out.get("held") or [{}])[0].get("property")}))');
+  expect(mass.mass.length === 0 && mass.held === 'mass', JSON.stringify(mass));
+});
 T('a planned story speaks even when no clause was admitted', () => {
   const row = runBundle('import json\nfrom rmc_engine_v1.creative import compose\nframe={"speech_act":"narrate","adj":[{"np":{"head":"godwit"}}]}\nprint(json.dumps(compose("Tell me a story about a godwit", frame, {"creative_act":"narrate","creative_events":["The godwit frequented tidal shorelines.","It migrated south in winter."]})))');
   expect(row && /frequented tidal shorelines/.test(row.text || '') && !/do not have a fact/.test(row.text || ''), JSON.stringify(row && (row.text || row)));

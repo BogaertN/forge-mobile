@@ -93,13 +93,13 @@ both = resolve_objects("cabinet", [side("vam", True), side("cleveland", True)], 
 depth = [r for r in both.get("ok") or [] if r.get("property") == "depth"]
 print(json.dumps({
   "bottle": bottle.get("ok"), "radius": body.get("radius"), "prov": ((bottle.get("scene") or {}).get("measure_provenance") or {}).get("height"),
-  "one_ok": len(one.get("ok") or []), "one_depth": [r.get("property") for r in (one.get("ok") or []) if r.get("property") == "depth"],
+  "one_ok": len(one.get("ok") or []), "one_depth": [r.get("property") for r in (one.get("ok") or []) if r.get("property") == "depth"], "one_mass": [r.get("property") for r in (one.get("ok") or []) if r.get("property") == "mass"],
   "one_held": (one.get("held") or [{}])[0].get("reason"),
   "both_depth_hosts": sorted({h for r in depth for h in (r.get("hosts") or [])}),
   "both_pubs": len((depth[0].get("publishers") if depth else []) or [])
 }))`);
   expect(out.bottle !== true, JSON.stringify(out));
-  expect(out.one_depth.length === 0 && out.one_ok === 0, JSON.stringify(out));
+  expect(out.one_depth.length === 0 && out.one_mass.length === 0, JSON.stringify(out));
   expect(out.both_depth_hosts.length >= 2 && out.both_pubs >= 2, JSON.stringify(out));
 });
 
@@ -173,15 +173,15 @@ print(json.dumps(plan_export({"schema":"FORGE-CURATION/v1","queue":[{"question":
 
 T('step 14 and step 15 are the gap tick, and step 16 stays unbuilt', () => {
   const conf = read('CONFLICTS.md');
-  expect(conf.startsWith('## v4.9.310'), 'CONFLICTS');
+  expect(conf.startsWith('## v4.9.311'), 'CONFLICTS');
   expect(/step 14/i.test(conf) && /reparse/.test(conf) && /step 15/i.test(conf) && /dry-run/.test(conf) && /step 16/i.test(conf) && /unbuilt/.test(conf), 'steps');
   expect(!/def neo_tick|NEO-SCHEDULER/.test(read('tools/athena_runner_229.py')), 'the runner does not schedule');
 });
 
 T('laws and version 4.9.249; no model and no secret', () => {
-  expect(read('VERSION').trim() === '4.9.310', 'VERSION');
+  expect(read('VERSION').trim() === '4.9.311', 'VERSION');
   const reg = JSON.parse(read('data/feature_registry.json'));
-  expect(reg.version === '4.9.310' && reg.features.some(x => x.id === 'R4249-GAP-PLAN') && reg.count === reg.features.length, 'registry');
+  expect(reg.version === '4.9.311' && reg.features.some(x => x.id === 'R4249-GAP-PLAN') && reg.count === reg.features.length, 'registry');
   const T_ = py(`
 import json
 from rmc_engine_v1.mobile_config import THRESHOLDS as T

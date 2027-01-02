@@ -1,3 +1,11 @@
+## v4.9.311 — The phone shows the same ask as the engine, and a heron definition needs two publishers (Nic, 2 Jan 2027)
+
+**Conflict:** The live page held Zorland and asked for the scene of a crate, while the engine asked what Zorland is and what happened to the crate. A measured crate carried "at the top" in its name. Heron stayed held because only WordNet counted.
+
+**Where:** An ask reply is shown even though it is not an admitted fact. A lifted measure does not leave a relative copula that swallows the push point. GBIF vernacular search can supply the second bird publisher. C_min stays 0.87.
+
+**Resolution:** Zorland asks what Zorland is. The counterfactual asks what happened to the crate. The crate ask names the crate. A heron definition from WordNet and GBIF speaks. A cabinet mass is asked unless two publishers or a measured receipt give it. A push point is the lexicon extreme of the body, and standard gravity stays the cited CODATA record.
+
 ## v4.9.310 — Held-out gaps ask, and in-code value tables leave the answer path (Nic, 2 Jan 2027)
 
 **Conflict:** A missing dimension, a material with no admitted density, a counterfactual with no prior scene, an unknown name, and a self-age question held with no reply or with no derived years. Handbook densities, typical sizes, friction figures, formulas, and orbit parameters were still read from in-code tables.

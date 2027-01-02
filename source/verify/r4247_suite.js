@@ -50,7 +50,7 @@ print(json.dumps({
   expect(out.geom.startsWith('0.310000'), out.geom);
 });
 
-T('wood plus metal is heavier than the wood shell, and a disagreeing fabric pair is not used', () => {
+T('a cabinet mass is not invented from handbook density or board thickness', () => {
   const out = py(`
 import json
 from rmc_engine_v1.athena_props import resolve_objects, _density_of
@@ -64,11 +64,8 @@ def side(sid, materials):
         ]}]}
 wood = resolve_objects("cabinet", [side("vam", ["oak"]), side("cleveland", ["oak"])], "cabinet", True)
 both = resolve_objects("cabinet", [side("vam", ["oak", "cast iron"]), side("cleveland", ["oak", "steel"])], "cabinet", True)
-wm = next(r["value"] for r in wood["ok"] if r["property"]=="mass")
-bm = next(r["value"] for r in both["ok"] if r["property"]=="mass")
-print(json.dumps({"wood": wm, "both": bm, "fabric": _density_of("fabric"), "hosts": sorted({h for r in both["ok"] for h in r["hosts"]})}))`);
-  expect(out.both > out.wood && out.wood > 0 && out.fabric === null, JSON.stringify(out));
-  expect(out.hosts.length >= 2 && out.hosts.every(h => !/wikipedia|wikidata/.test(h)), JSON.stringify(out.hosts));
+print(json.dumps({"wood_mass": [r["property"] for r in wood.get("ok") or [] if r["property"]=="mass"], "both_mass": [r["property"] for r in both.get("ok") or [] if r["property"]=="mass"], "held": (wood.get("held") or [{}])[0].get("property"), "ask": wood.get("ask"), "fabric": _density_of("fabric")}))`);
+  expect(out.wood_mass.length === 0 && out.both_mass.length === 0 && out.held === 'mass' && out.ask === true && out.fabric === null, JSON.stringify(out));
 });
 
 T('two government hosts must both publish a curb weight; a class alone holds', () => {
@@ -187,10 +184,10 @@ print(json.dumps(seal(p, run, where="home_pc")))`, JSON.stringify([q, frame]));
 });
 
 T('laws and version 4.9.248; the suite does not fetch the network', () => {
-  expect(read('VERSION').trim() === '4.9.310', 'VERSION');
+  expect(read('VERSION').trim() === '4.9.311', 'VERSION');
   const reg = JSON.parse(read('data/feature_registry.json'));
-  expect(reg.version === '4.9.310' && reg.features.some(x => x.id === 'R4247-WORLD-SIM') && reg.count === reg.features.length, 'registry');
-  expect(read('CONFLICTS.md').startsWith('## v4.9.310'), 'CONFLICTS');
+  expect(reg.version === '4.9.311' && reg.features.some(x => x.id === 'R4247-WORLD-SIM') && reg.count === reg.features.length, 'registry');
+  expect(read('CONFLICTS.md').startsWith('## v4.9.311'), 'CONFLICTS');
   const T_ = py(`
 import json
 from rmc_engine_v1.mobile_config import THRESHOLDS as T

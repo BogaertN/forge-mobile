@@ -217,14 +217,14 @@ from rmc_engine_v1.sim_device import plan
 q, fr = json.load(sys.stdin)
 p = plan(q, fr)
 print(json.dumps({"ok": p.get("ok"), "reason": p.get("reason"), "missing": p.get("missing")}))`, JSON.stringify([q, Q.compile(q, f)]));
-  expect(planned.ok === false && planned.reason === 'unknown_body', JSON.stringify(planned));
+  expect(planned.ok === false && planned.reason === 'property_missing' && planned.missing === 'shape', JSON.stringify(planned));
 });
 
 T('laws and version 4.9.248; no model and no secret', () => {
-  expect(read('VERSION').trim() === '4.9.310', 'VERSION');
+  expect(read('VERSION').trim() === '4.9.311', 'VERSION');
   const reg = JSON.parse(read('data/feature_registry.json'));
-  expect(reg.version === '4.9.310' && reg.features.some(x => x.id === 'R4248-SOLVER-ATOMS') && reg.count === reg.features.length, 'registry');
-  expect(read('CONFLICTS.md').startsWith('## v4.9.310'), 'CONFLICTS');
+  expect(reg.version === '4.9.311' && reg.features.some(x => x.id === 'R4248-SOLVER-ATOMS') && reg.count === reg.features.length, 'registry');
+  expect(read('CONFLICTS.md').startsWith('## v4.9.311'), 'CONFLICTS');
   const T_ = py(`
 import json
 from rmc_engine_v1.mobile_config import THRESHOLDS as T
