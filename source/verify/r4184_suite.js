@@ -113,7 +113,7 @@ T('Ask shows the engine reply only', () => {
   const say = app.slice(app.indexOf('async function say'), app.indexOf('function renderRmc'));
   expect(!/forge\.process\(/.test(say), 'forge.process');
   expect(/data-answer-source/.test(say) && /rmc_engine_v1\.output_renderer/.test(say), 'source attribute');
-  expect(/admitted \? esc\(row\.reply\)/.test(say), 'reply is the engine string');
+  expect(/admitted \|\| askedBack \? esc\(row\.reply\)/.test(say), 'reply is the engine string');
   expect(!/Quartz is a/.test(say), 'canned sentence in ask');
   expect(/data-stage-derive/.test(app) && /data-stage-debate/.test(app) && /data-stage-observe/.test(app), 'trace stages');
 });
