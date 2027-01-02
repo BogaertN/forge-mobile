@@ -967,20 +967,6 @@ def _class_of(key: str) -> str:
     return str((_material_rows().get(key) or {}).get("class") or "")
 
 
-def _shell_mass(measures: dict[str, float], density: float, board: float | None = None) -> float | None:
-    """Hollow carcass: surface area times agreed board thickness times density."""
-    h, w, d = measures.get("height"), measures.get("width"), measures.get("depth")
-    if not h or not w or not d or h <= 0 or w <= 0 or d <= 0 or density <= 0:
-        return None
-    area = 2.0 * (h * w + h * d + w * d)
-    return area * (board if board is not None else _board_m()) * density
-
-
-def _mass_from_materials(measures: dict[str, float], keys: list[str]) -> float | None:
-    """A mass is not computed from a handbook density or a board thickness."""
-    return None
-
-
 def _spread(xs: list[float]) -> float | None:
     if len(xs) < 2:
         return None
@@ -992,8 +978,7 @@ def _spread(xs: list[float]) -> float | None:
 
 def resolve_objects(phrase: str, sides: list[dict[str, Any]], head: str | None = None, specific: bool = False) -> dict[str, Any]:
     """Full noun phrase, not a stripped head. A bare noun whose heights scatter is underspecified.
-    A specific phrase keeps the publisher medians when they lie within ARTIFACT_REL, and a missing mass
-    is the wood shell of the agreed box when two handbooks agree on the named wood.
+    A specific phrase keeps the publisher medians when they lie within ARTIFACT_REL. A missing mass is asked.
     """
     words = _content_words(phrase)
     label = (head or " ".join(words) or phrase).strip().lower()

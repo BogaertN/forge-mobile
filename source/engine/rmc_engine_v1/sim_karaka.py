@@ -25,7 +25,6 @@ _SLOPE = {"ramp", "slope", "incline", "hill", "plane"}
 _REACT = {"burn", "combust", "react", "ignite", "mix"}
 _PROP = {"weight", "mass", "formula", "structure"}
 _SURF_PREP = {"on", "across", "along", "onto"}
-_POINT = {"top", "upper", "middle", "center", "centre", "bottom", "base", "lower"}
 
 _UNIT_M = {"m": 1.0, "meter": 1.0, "metre": 1.0, "km": 1000.0, "kilometer": 1000.0, "kilometers": 1000.0,
            "kilometre": 1000.0, "kilometres": 1000.0, "cm": 0.01, "centimeter": 0.01, "centimeters": 0.01, "mm": 0.001}
@@ -306,7 +305,7 @@ def _surface(part: dict[str, Any]) -> str | None:
     for a in _adjs(part):
         if a.get("prep") in _SURF_PREP:
             h = _head(a.get("np"))
-            if h and h not in _POINT and h not in ("top", "it") and h not in _SLOPE:
+            if h and not _is_point(h) and h not in ("it",) and h not in _SLOPE:
                 return h
     return None
 
@@ -315,7 +314,7 @@ def _fluid(part: dict[str, Any]) -> str | None:
     for a in _adjs(part):
         if a.get("prep") == "in":
             h = _head(a.get("np"))
-            if h and h not in _POINT:
+            if h and not _is_point(h):
                 return h
     return None
 
@@ -826,9 +825,9 @@ _INTERVENTION = _PUSH | _DROP | _THROW | _HEAT | _REACT | _IMMERSE | {"orbit", "
 _GEOM_PROPS = {"mass", "height", "width", "depth"}
 
 
-def _push_points() -> set[str]:
+def _is_point(name: str | None) -> bool:
     from rmc_engine_v1.sim_scene import point_fraction
-    return {name for name in _POINT if point_fraction(name) is not None}
+    return point_fraction(name) is not None
 
 
 def _neutral_point() -> str | None:
@@ -890,7 +889,7 @@ def questions_for_rows(rows: list[dict[str, Any]] | None) -> list[str]:
                     fluid = _head(adj.get("np"))
                     if fluid and fluid != head:
                         add("What happens if I drop the " + head + " in the " + fluid)
-                if _head(adj.get("np")) in _push_points():
+                if _is_point(_head(adj.get("np"))):
                     point = _head(adj.get("np"))
             own = by.get(head) or []
             if any(p.get("property") in _GEOM_PROPS for p in own):
