@@ -1,3 +1,13 @@
+## v4.9.298 — Creative scenes from multi-source event frames (Nic, 27 Nov 2026)
+
+**Conflict:** A creative gather kept a gloss and a short introduction, so a story stayed a few lines.
+
+**Where:** Creative turns read full Wikipedia sections and trait sentences from Wikidata, GBIF, and EOL. Those sentences become kāraka frames. A single-source frame stays imagery. The sandbox scene uses habitat, time, diet, and conflict frames. A consequence comes from a sim when one applies, otherwise from the gathered frame. Branches are scored for consistency and causal chain length. The best scene is narrated in three or more paragraphs. What happens next takes the next unused grounded frame.
+
+**Resolution:** C_min 0.87, Echo 0.85 to speak and 0.97 to write, drift 0.35 with a hard stop at 0.80. No model.
+
+Proof: `verify/r4306_suite.js`.
+
 ## v4.9.297 — A wading continuation keeps its standing consequence (Nic, 27 Nov 2026)
 
 **Conflict:** After a wading story, "What happens next?" added that the bird stood in the water, and the prose filter then dropped that line.
