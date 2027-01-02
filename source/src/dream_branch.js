@@ -1055,7 +1055,7 @@
     const lex = forge && forge.lexicon;
     let raw = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/\b\d[\d,]*(?:\.\d+)?\s*(?:km|mi|m|days?)?\b/gi, ' ').replace(/\s+/g, ' ').trim();
     if (!name || !raw) return [];
-    if (raw.toLowerCase().indexOf(name) < 0 && !/^(they|it|its|these|those|their)\b/i.test(raw) && !/\bdiet consists(?: mainly)? of\b/i.test(raw)) return [];
+    if (raw.toLowerCase().indexOf(name) < 0 && !/^(they|it|its|this|these|those|their)\b/i.test(raw) && !/\bdiet consists(?: mainly)? of\b/i.test(raw)) return [];
     if (/^its\b/i.test(raw)) raw = 'A ' + name + raw.slice(3);
     const diet = raw.match(/\bdiet consists(?: mainly)? of (.+)$/i) || raw.match(/\bfeeds?(?: mainly)? on (.+)$/i) || raw.match(/\bprey(?:s|ed)? upon (.+)$/i) || raw.match(/\bsearches for (.+)$/i);
     if (diet) return ['A ' + name + ' feeds on ' + diet[1].replace(/[.]+$/, '')];
@@ -1076,6 +1076,7 @@
       });
     }
     raw = raw.replace(new RegExp('^(?:the\\s+)?' + name + '\\b', 'i'), (/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name);
+    if (raw.toLowerCase().indexOf(name) === 0) raw = (/^[aeiou]/i.test(name) ? 'An ' : 'A ') + raw;
     raw = raw.replace(new RegExp('\\b(?:a|an|the)\\s+(?:male|female|young)\\s+(?:[a-z-]+\\s+){0,3}' + name + '\\b', 'i'), (/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name);
     const said = raw.match(new RegExp(name + '\\b[\\s\\S]{0,48}?\\b(fly|flies|flew|migrate|migrates|migrated|nest|nests|nested|feed|feeds|fed|wade|wades|waded)\\b([\\s\\S]*)$', 'i'));
     if (said) raw = ((/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name + ' ' + said[1] + said[2]).split(',')[0];
@@ -1141,6 +1142,11 @@
         let clause = null;
         try { clause = Q && Q.clause ? Q.clause(variant, forge) : null; } catch (e) { clause = null; }
         if (!clause || clause.parsed === false) clause = openClause(variant, forge) || clause;
+        if ((!clause || clause.parsed === false) && variant.indexOf(' and ') > 0) {
+          const head = variant.split(' and ')[0];
+          try { clause = Q && Q.clause ? Q.clause(head, forge) : clause; } catch (e) { clause = clause; }
+          if (!clause || clause.parsed === false) clause = openClause(head, forge) || clause;
+        }
         const bits = clause && clause.sentences ? clause.sentences : [clause];
         bits.forEach(bit => {
           if (!bit || bit.parsed === false) return;

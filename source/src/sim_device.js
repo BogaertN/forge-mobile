@@ -736,6 +736,11 @@
     const label = String(topic || '');
     const text = String(sentence || '').trim();
     if (/^(they|these|those)\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + 's' + text.slice(text.indexOf(' '));
+    if (/^this\b/i.test(text)) {
+      const rest = text.slice(4).trim();
+      if (rest.toLowerCase().indexOf(label.toLowerCase()) === 0) return rest.charAt(0).toUpperCase() + rest.slice(1);
+      return label.charAt(0).toUpperCase() + label.slice(1) + ' ' + rest;
+    }
     if (/^it\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(2);
     if (/^their\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(5);
     if (/^its\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(3);
