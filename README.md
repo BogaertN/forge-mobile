@@ -28,6 +28,7 @@ Copyright (c) 2026 Nic Bogaert / Ai.Web. All Rights Reserved. See [`LICENSE`](LI
 - [Privacy and egress](#privacy-and-egress)
 - [Boundaries](#boundaries)
 - [Roadmap](#roadmap)
+- [Further reading](#further-reading)
 - [License](#license)
 
 ## What Forge is
@@ -151,6 +152,8 @@ Closed-class words live in `grammar.js`. Open-class words come from the lexicon:
 
 What the compiler handles includes stored-relation questions, role questions, pronouns with one fitting antecedent, lists, year order, cause walks, conservation and rates, Suppose branches, rule proposals, and math in `algebra.js` and `calculus.js` (exact rationals, polynomials, linear systems, polynomial derivatives and integrals, unit conversion). Degree above 4 is refused. A missing conversion or a mixed dimension yields no number.
 
+Five household pathways use a controlled concept and a predicate-role frame: misplaced keys, a bandaged wound, a preheated oven, an unplugged kettle, and marinated tofu. Recognizing the frame does not run the action.
+
 Speech-act replies such as a greeting are realized from `speech_acts.json`. They are fixed system forms. The shipped clause list for this behavior is [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md). Forge reads those sentences as clauses. It does not quote the page.
 
 Phase, frequency, geometry, and resonance packets from the 4.9.197–4.9.204 line remain in the tree and on the Ask screen as labelled proposal cards. They do not replace the admit gate. Φ1–Φ9 is not proven cognition.
@@ -234,7 +237,7 @@ A thermal candidate `target_c / boil_c` fit the sample and was refuted by probes
 
 **Counterfactuals.** A follow-up records abduction, the intervention, and the mechanism's prediction. The spoken reason is whether the group exceeds the threshold, or what the quantitative law predicts. Out of range, the simulator runs.
 
-Remembered facts, starter packs, import packs, and hosted anchors remain separate provenances. A successful remember can publish a world snapshot. Suppose, a conservation step, and a creative turn leave the committed head unchanged.
+Remembered facts, `starter_pack`, `import_pack`, `confirmed_shared`, and hosted anchors remain separate provenances. Shared knowledge is the hosted read for every install. A successful remember can publish a world snapshot. Suppose, a conservation step, and a creative turn leave the committed head unchanged. Presence is not truth.
 
 ## Learned rules
 
@@ -266,7 +269,7 @@ The Ask card labels the reply **imagined**. `stored` is false. The creative text
 
 This path is partial. Held-out creative traces live beside the standing set and are not part of the 48-question count. [`docs/CREATIVE_MODE.md`](docs/CREATIVE_MODE.md) records the earlier tree and the 4.9.260–4.9.266 additions. Later story, gather, and continuation behavior is in `source/CONFLICTS.md` for 4.9.287–4.9.297.
 
-The older Ideas card is still present. "Invent a hypothesis" and "compose that idea" remain proposal speech. A tap may commit an idea record when drift is at or under 0.35. That commit does not write lasting memory, the world head, or confirmed knowledge.
+The older Ideas card is still present. "Invent a hypothesis" and "compose that idea" remain proposal speech. A composed idea can be spoken as a short paragraph. A Suppose story stays a speculative counterfactual. A tap may commit an idea record when drift is at or under 0.35. That commit does not write lasting memory, the world head, or confirmed knowledge.
 
 ## Memory, vault, and the app
 
@@ -274,7 +277,9 @@ Tabs: Ask, Custody, Memory, Ideas, Audit, Vault, Tools, Dry-Run, Library, and St
 
 A plain statement may be kept as a working fact for the conversation. Lasting memory requires an explicit remember, the projectable band, a passed write-gate Echo of at least 0.97, and permission for `memory.write`. Research results, simulator receipts, learned rules, mechanisms, and imagined stories do not silently become confirmed memory.
 
-A contradiction asks rather than overwriting. "Instead" or "actually" replaces the row. Forget moves the row to cold storage. Hard delete is unavailable.
+A contradiction asks rather than overwriting. "Instead" or "actually" replaces the row. Forget moves the row to cold storage. Hard delete is unavailable. Cold storage here is a software tier.
+
+When a turn is ambiguous, the conversation and Audit show `clarification-required`. The receipt lists every route that was not selected. Audit keeps Language corpus, Evidence, Memory, Trace/receipt, and Authority records apart, and each label says presence ≠ truth. The meaning manifest is reconstructed Doc 2. The Drive file was not recovered. Pattern Reflection is a separate layer from Gilligan. Verify packet checks a pasted packet offline. A requirement packet records the linked tests. A passing behavior run does not override a failed gate. A failure receipt is one of echo fail, language unexpressible, gate refusal, quarantine, or χ re-route.
 
 The Identity Vault is a local encrypted store (`source/src/privacy.js`). Passwords, keys, card numbers, and the other sensitive shapes are replaced with the word "sealed" before reasoning. When a remember of such a value is allowed and the vault is unlocked, the value is encrypted on the device with AES-GCM. A locked vault drops the value. Backup is one portable file. A lost passphrase cannot be recovered.
 
@@ -353,6 +358,14 @@ The approved path from this build, in order:
 4. Prediction on checkable physics, spoken with uncertainty ranges.
 5. A calibration loop that can apply a measured floor change only after that loop is built and approved. Today calibration proposes and does not apply.
 6. Real-world and business prediction with statistical solvers, logistic regression and propensity matching chosen by the question's estimand. Those forecasts are hypothesis ranges. Money movement stays disabled.
+
+## Further reading
+
+The live product is 4.9.297. Per-release wiring notes stay in `docs/` and in [`source/CONFLICTS.md`](source/CONFLICTS.md). Those notes record how each layer landed. They are not a second description of the current Ask path.
+
+Foundations of the RMC engine are in [`docs/ENGINE_182.md`](docs/ENGINE_182.md) (4.9.182). Wiring notes: 4.9.179 Forge2 [`docs/WIRING_179.md`](docs/WIRING_179.md); 4.9.180 [`docs/WIRING_180.md`](docs/WIRING_180.md); 4.9.181 [`docs/WIRING_181.md`](docs/WIRING_181.md); 4.9.183 [`docs/WIRING_183.md`](docs/WIRING_183.md); 4.9.184 [`docs/WIRING_184.md`](docs/WIRING_184.md); 4.9.185 [`docs/WIRING_185.md`](docs/WIRING_185.md); 4.9.186 [`docs/WIRING_186.md`](docs/WIRING_186.md); 4.9.187 [`docs/WIRING_187.md`](docs/WIRING_187.md); 4.9.188 [`docs/WIRING_188.md`](docs/WIRING_188.md); 4.9.189 [`docs/WIRING_189.md`](docs/WIRING_189.md); 4.9.190 [`docs/WIRING_190.md`](docs/WIRING_190.md); 4.9.191 [`docs/WIRING_191.md`](docs/WIRING_191.md); 4.9.193 [`docs/WIRING_193.md`](docs/WIRING_193.md); 4.9.194 [`docs/WIRING_194.md`](docs/WIRING_194.md); 4.9.195 [`docs/WIRING_195.md`](docs/WIRING_195.md); 4.9.196 [`docs/WIRING_196.md`](docs/WIRING_196.md); 4.9.197 [`docs/WIRING_197.md`](docs/WIRING_197.md); 4.9.198 [`docs/WIRING_198.md`](docs/WIRING_198.md); 4.9.199 [`docs/WIRING_199.md`](docs/WIRING_199.md); 4.9.200 [`docs/WIRING_200.md`](docs/WIRING_200.md); 4.9.201 [`docs/WIRING_201.md`](docs/WIRING_201.md). Frequency notes for 4.9.202, 4.9.203, and 4.9.204 sit beside them.
+
+The 4.9.111 turn packet and failure receipt, the 4.9.112 clarification-required receipt, the 4.9.113 Language corpus labels, the 4.9.114 reconstructed Doc 2 manifest, the 4.9.115 Verify packet control, the 4.9.116 household frames, the 4.9.117 requirement packet, the 4.9.118 math-honesty research notes, and the 4.9.119 software-tier cold storage remain part of Audit. Creative proposals stay hypotheses or speculative branches: 4.9.120 invent, 4.9.121 compose a paragraph, 4.9.122 Suppose as a counterfactual simulation, 4.9.123 a developed paragraph. Starter and import packs landed in 4.9.124 and 4.9.125. The Ask shell polish is 4.9.126. Shared knowledge packs are 4.9.162, 4.9.164, 4.9.165, and 4.9.168. The idle mesh notes are 4.9.170, 4.9.171, 4.9.172, and 4.9.173. They still use `dream_idle`, `admitEnabled`, `maySpawn`, `pack_append`, and the answering pause. ChristPing stays Gilligan-only. The learning pipeline is 4.9.174. The write key is 4.9.175. Held admit is 4.9.176. Hosted recall is 4.9.177. The Gilligan Codex and Pattern Reflection note is 4.9.178.
 
 ## License
 
