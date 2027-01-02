@@ -131,6 +131,21 @@ T('a push point comes from the lexicon, and a cabinet mass is not invented', () 
   const mass = runBundle('import json\nfrom rmc_engine_v1.athena_props import resolve_objects\ndef side(sid):\n    return {"id": sid, "url": "https://"+sid+".example/x", "records": [{"title":"cabinet","objectType":"cabinet","materials":["oak"],"dimensions":[{"dimension":"Height","value":100,"unit":"cm","part":""},{"dimension":"Width","value":80,"unit":"cm","part":""},{"dimension":"Depth","value":40,"unit":"cm","part":""}]}]}\nout = resolve_objects("cabinet", [side("vam"), side("cleveland")], "cabinet", True)\nprint(json.dumps({"mass": [r.get("property") for r in out.get("ok") or [] if r.get("property")=="mass"], "held": (out.get("held") or [{}])[0].get("property")}))');
   expect(mass.mass.length === 0 && mass.held === 'mass', JSON.stringify(mass));
 });
+T('shared packs are pulled only after the extended lexicon can parse them', () => {
+  const app = fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8');
+  const boot = app.slice(app.indexOf("loadTier('lexicon'"));
+  const ext = boot.indexOf("loadTier('lexicon-ext'");
+  const pro = boot.indexOf("loadTier('lexicon-pro'");
+  const packs = boot.indexOf('ensureConfirmedShared()');
+  expect(ext >= 0 && pro > ext && packs > pro, 'packs pulled before the lexicon can parse heron rows');
+  expect(/!sharedReady/.test(app), 'Ask can run before the shared packs finish');
+  const core = FK.ForgeKernel({ store: K.MemoryStore(), lexicon: LEX, clock: () => '2026-11-26T00:00:00Z' });
+  const early = core.pullHostedSharedPack(fs.readFileSync(path.join(ROOT, 'packs/confirmed_shared/h.json'), 'utf8'));
+  expect(!((early.view && early.view.admitted) || []).some(r => /heron/i.test(r.text || '')), 'core lexicon unexpectedly kept a heron row');
+  const full = forge();
+  const late = full.pullHostedSharedPack(fs.readFileSync(path.join(ROOT, 'packs/confirmed_shared/h.json'), 'utf8'));
+  expect(((late.view && late.view.admitted) || []).some(r => /herons are long-legged wading birds/i.test(r.text || '')), 'extended lexicon dropped the heron row');
+});
 T('a planned story speaks even when no clause was admitted', () => {
   const row = runBundle('import json\nfrom rmc_engine_v1.creative import compose\nframe={"speech_act":"narrate","adj":[{"np":{"head":"godwit"}}]}\nprint(json.dumps(compose("Tell me a story about a godwit", frame, {"creative_act":"narrate","creative_events":["The godwit frequented tidal shorelines.","It migrated south in winter."]})))');
   expect(row && /frequented tidal shorelines/.test(row.text || '') && !/do not have a fact/.test(row.text || ''), JSON.stringify(row && (row.text || row)));
