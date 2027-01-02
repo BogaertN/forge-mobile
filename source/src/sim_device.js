@@ -730,7 +730,9 @@
     const text = String(sentence || '').toLowerCase();
     if (!want || !text) return false;
     if (text.indexOf(want) >= 0) return true;
-    return /^(they|it|its|these|those|their|some|many|most)\b/.test(text);
+    const head = want.split(/\s+/).pop();
+    if (head && head !== want && text.indexOf(head) >= 0) return true;
+    return /^(they|it|its|this|these|those|their|some|many|most)\b/.test(text);
   }
   function rewriteTopic(topic, sentence) {
     const label = String(topic || '');
@@ -783,7 +785,7 @@
           const raw = parts[p].trim();
           if (raw.length < 24) continue;
           if (!aboutTopic(title, raw) && section === 'lead') continue;
-          if (!aboutTopic(title, raw) && !/^(they|it|these|those|some|many|most)\b/i.test(raw)) continue;
+          if (!aboutTopic(title, raw) && !/^(they|it|this|these|those|some|many|most)\b/i.test(raw)) continue;
           const spoken = rewriteTopic(title, raw);
           if (kept.indexOf(spoken) < 0) kept.push(spoken);
         }
@@ -796,10 +798,12 @@
       if (!alias) alias = await wikidataAlias(title);
       if (!follow && alias && alias.toLowerCase() !== title.toLowerCase()) {
         const more = await topicSentences(alias, true);
+        const followed = [];
         more.forEach(text => {
           const spoken = renamePhrase(text, alias, title);
-          if (kept.indexOf(spoken) < 0) kept.push(spoken);
+          if (spoken && followed.indexOf(spoken) < 0 && kept.indexOf(spoken) < 0) followed.push(spoken);
         });
+        return followed.concat(kept).slice(0, 24);
       }
       return kept.slice(0, 24);
     } catch (e) { return []; }

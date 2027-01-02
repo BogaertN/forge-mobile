@@ -1007,7 +1007,7 @@
     if ((verb === 'live' || verb === 'dwell' || verb === 'inhabit' || verb === 'occur' || verb === 'frequent') && (location || food || patient)) kind = 'habitat';
     else if ((verb === 'eat' || verb === 'feed') && food) kind = 'diet';
     else if (verb === 'prey' || verb === 'hunt') kind = agent && agent !== topic && agent !== topic + 's' ? 'conflict' : 'diet';
-    else if (verb === 'migrate' || verb === 'move') kind = 'migration';
+    else if (verb === 'migrate' || verb === 'move' || verb === 'winter') kind = 'migration';
     if (kind === 'migration' && !location && food) { location = food; locationNp = foodNp || patientNp; }
     else if (verb === 'nest' || verb === 'breed' || (verb === 'lay' && food === 'egg')) kind = 'breeding';
     if (kind === 'habitat' && namedPlace(locationNp || { head: location, propn: location }, lex)) kind = 'range';
@@ -1096,6 +1096,21 @@
       return piece;
     }).filter(piece => piece.split(/\s+/).length >= 3);
   }
+  function winteringSentence(topic, text, forge) {
+    const G = grammar();
+    if (!G || !G.tokenize || !topic) return [];
+    let toks = [];
+    try { toks = G.tokenize(String(text || '')) || []; } catch (e) { return []; }
+    const words = toks.map(tok => String(tok && (tok.w || tok) || '').toLowerCase());
+    const surface = toks.map(tok => String(tok && (tok.orig || tok.w || tok) || ''));
+    const at = words.findIndex(word => word === 'wintering' || word === 'winters' || word === 'wintered');
+    if (at < 0) return [];
+    const inn = words.indexOf('in', at + 1);
+    if (inn < 0 || inn + 1 >= words.length) return [];
+    const place = surface[inn + 1] || words[inn + 1];
+    if (!place || place.length < 3) return [];
+    return ['A ' + topic + ' winters in ' + place];
+  }
   function foodFromText(text, forge) {
     const G = grammar();
     const lex = lexOf(forge);
@@ -1137,7 +1152,7 @@
     (clauses || []).forEach(row => {
       const text = String(row && row.text || row || '').trim();
       if (!text) return;
-      const variants = [text].concat(simplifySentences(topic, text, forge));
+      const variants = [text].concat(simplifySentences(topic, text, forge)).concat(winteringSentence(topic, text, forge));
       variants.forEach(variant => {
         let clause = null;
         try { clause = Q && Q.clause ? Q.clause(variant, forge) : null; } catch (e) { clause = null; }
