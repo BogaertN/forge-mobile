@@ -281,6 +281,12 @@
       "single": { "spoke": 38, "held": 10, "n": 48 },
       "composite": { "spoke": 16, "held": 6, "n": 22 },
       "note": "Standing counts are unchanged. A story prefers a habitat class, keeps the source noun phrase, and links a causal arc. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
+    },
+    {
+      "version": "4.9.301",
+      "single": { "spoke": 38, "held": 10, "n": 48 },
+      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "note": "Standing counts are unchanged. Dream branches and Athena claims use measured drift, recall, parse, and Gilligan. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
     }
   ]
 }

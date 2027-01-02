@@ -1,5 +1,5 @@
 {
-  "version": "4.9.300",
+  "version": "4.9.301",
   "features": [
     {
       "id": "A-01",
@@ -4433,13 +4433,23 @@
         "verify/r4307_suite.js",
         "CONFLICTS.md v4.9.300"
       ]
+    },
+    {
+      "id": "R4308-ENGINE-GATE",
+      "name": "Dream branches and Athena claims use measured engines",
+      "claim": "Partial",
+      "note": "4.9.301: a dream branch is ranked by measured drift and RPMC recall, and the explorer sees those measurements. An Athena claim is parsed, placed, drift-measured, and checked by Gilligan before admission.",
+      "proof": [
+        "verify/r4308_suite.js",
+        "CONFLICTS.md v4.9.301"
+      ]
     }
   ],
-  "count": 403,
+  "count": 404,
   "claims": {
     "Implemented": 112,
     "Not feasible on phone": 28,
-    "Partial": 207,
+    "Partial": 208,
     "Missing": 9,
     "Out of scope / parked": 47
   }
