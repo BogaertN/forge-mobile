@@ -30,9 +30,10 @@ T('a bottle push near the top plans a MuJoCo scene', () => {
   const p = plan('What happens if you push a bottle near the top?');
   expect(p.ok === true && p.solver === 'mujoco_wasm', JSON.stringify({ ok: p.ok, reason: p.reason, solver: p.solver }));
 });
-T('a bare bottle push holds for the missing application point', () => {
+T('a bare bottle push is decided by the tip law', () => {
   const p = plan('What happens if you push a bottle?');
-  expect(p.ok !== true && p.reason === 'application_point_missing', JSON.stringify({ ok: p.ok, reason: p.reason }));
+  const outcomes = (((p.scene || {}).tip_law || {}).outcomes) || [];
+  expect(p.ok === true && p.solver === 'statics_ondevice' && outcomes.indexOf('slide') >= 0 && outcomes.indexOf('topple') >= 0, JSON.stringify({ ok: p.ok, solver: p.solver, outcomes }));
 });
 T('a cylinder push near the top plans a MuJoCo scene', () => {
   const p = plan('What happens if you push a cylinder near the top?');

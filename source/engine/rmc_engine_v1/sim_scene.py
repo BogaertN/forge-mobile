@@ -207,7 +207,7 @@ def scene_from_reading(reading: dict[str, Any]) -> dict[str, Any]:
         else:
             point_name = reading.get("point")
             if point_name not in D["points"]:
-                return _hold("application_point_missing", "point", q, body=body)
+                return _hold("application_point_missing", "point", q, body=body, surface=scene["surface"], gravity=scene["gravity"], action="push", slope_deg=scene.get("slope_deg"))
             scene["point"] = {"name": point_name, "fraction": D["points"][point_name], "source": "physical_defaults.points"}
         scene["push"] = dict(D["push"])
         scene["push_reference_mu"] = D["surfaces"][D["default_surface"]]

@@ -48,7 +48,7 @@ print(json.dumps([plan(q) for q in json.load(sys.stdin)]))`, JSON.stringify(QS.c
   QS.forEach((q, i) => { const p = out[i]; const fx = FIX[q]; expect(p.ok && p.solver === (fx.problem || {}).solver && want[p.solver] === p.runtime, q + ' ' + JSON.stringify(p).slice(0, 200)); seen.add(p.solver); expect(!('outcome' in p) && !('effect_text' in p), 'a plan holds no answer'); });
   expect(Object.keys(want).every(s => seen.has(s)), 'all twelve solvers exercised: ' + [...seen].join(','));
   const [a, b, c, d] = out.slice(QS.length);
-  expect(!a.ok && a.missing === 'point' && !b.ok && b.missing === 'sequence' && !c.ok && c.missing === 'altitude' && !d.ok && d.reason === 'unknown_substance', JSON.stringify([a, b, c, d].map(x => x.reason)));
+  expect(a.ok && a.solver === 'statics_ondevice' && !b.ok && b.missing === 'sequence' && !c.ok && c.missing === 'altitude' && !d.ok && d.reason === 'unknown_substance', JSON.stringify([a, b, c, d].map(x => x.reason || x.solver)));
 });
 
 T('recorded receipts re-seal to the same sha256 from the recorded measurements (WASM: from the raw engine output)', () => {

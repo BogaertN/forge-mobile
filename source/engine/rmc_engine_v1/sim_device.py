@@ -83,6 +83,7 @@ SOLVERS: dict[str, dict[str, Any]] = {
     "pyscf_abinitio": {"family": "abinitio", "runtime": "home_pc", "packages": [], "needs": "PySCF Hartree-Fock / DFT"},
     "buoyancy_ondevice": {"family": "physics", "runtime": "pyodide", "packages": []},
     "thermal_ondevice": {"family": "physics", "runtime": "pyodide", "packages": []},
+    "statics_ondevice": {"family": "physics", "runtime": "pyodide", "packages": []},
 }
 HOME_PC = {k for k, v in SOLVERS.items() if v["runtime"] == "home_pc"}
 
@@ -214,6 +215,10 @@ def plan(question: str, frame: dict[str, Any] | None = None, facts: list[dict[st
     if not scene.get("ok"):
         from rmc_engine_v1.athena_props import vehicle_concept
         patient = reading.get("patient") or (scene.get("body") if isinstance(scene.get("body"), str) else None)
+        if scene.get("reason") == "application_point_missing" and isinstance(scene.get("body"), dict) and scene.get("surface"):
+            derived = _tip_without_point(scene)
+            if derived:
+                return _problem(q, "statics_ondevice", key, scene=derived)
         return _hold(q, scene.get("reason", "scene_hold"), scene.get("missing", "scene"), scene=scene,
                      vehicle=bool(patient and vehicle_concept(str(patient))))
     solver = "sympy_pyodide" if scene["action"] == "throw" else "mujoco_wasm"
@@ -958,13 +963,64 @@ def solve(problem: dict[str, Any]) -> dict[str, Any]:
     fn = {"sympy_pyodide": _solve_sympy, "chemistry_ondevice": _solve_reaction, "chemistry_kinetics": _solve_kinetics,
           "biology_ondevice": _solve_sequence, "biology_kinetics": _solve_enzyme, "astronomy_ondevice": _solve_orbit,
           "quantum_ondevice": _solve_quantum, "buoyancy_ondevice": _solve_buoyancy,
-          "thermal_ondevice": _solve_thermal}.get(problem["solver"])
+          "thermal_ondevice": _solve_thermal, "statics_ondevice": _solve_statics}.get(problem["solver"])
     if fn is None:
         measured = _wasm_via_node(problem)
         if measured is not None:
             return measured
         return {"solver": problem["solver"], "error": "not a Python family"}
     return fn(problem)
+
+
+def _tip_without_point(hold: dict[str, Any]) -> dict[str, Any] | None:
+    """When the push point is unstated, the tip law still decides. One outcome if every documented height agrees."""
+    from rmc_engine_v1.sim_scene import defaults
+    body = hold.get("body") if isinstance(hold.get("body"), dict) else None
+    surface = hold.get("surface") if isinstance(hold.get("surface"), dict) else None
+    if not body or not surface or body.get("shape") == "sphere":
+        return None
+    if push_half(body) is None or not body.get("height"):
+        return None
+    points = defaults()["points"]
+    seen = set()
+    checks = []
+    for name, fraction in points.items():
+        if fraction in seen:
+            continue
+        seen.add(fraction)
+        scene = {
+            "action": "push", "body": body, "surface": surface,
+            "gravity": hold.get("gravity") or defaults()["gravity"],
+            "point": {"name": name, "fraction": fraction, "source": "physical_defaults.points"},
+            "push": dict(defaults()["push"]),
+            "push_reference_mu": defaults()["surfaces"][defaults()["default_surface"]],
+        }
+        if hold.get("slope_deg") is not None:
+            scene["slope_deg"] = hold["slope_deg"]
+        chk = tip_check(scene)
+        if not chk or not chk.get("outcome"):
+            return None
+        checks.append({"point": name, "fraction": fraction, "outcome": chk["outcome"], "measurements": chk.get("measurements") or {}, "slope": chk.get("slope")})
+    if not checks:
+        return None
+    outcomes = {row["outcome"] for row in checks}
+    h_crit = (checks[0].get("measurements") or {}).get("critical_push_height_m")
+    return {
+        "action": "push", "body": body, "surface": surface, "gravity": hold.get("gravity"),
+        "question": hold.get("question"), "point_stated": False,
+        "tip_law": {"critical_push_height_m": h_crit, "checks": checks, "outcomes": sorted(outcomes)},
+    }
+
+
+def _solve_statics(problem: dict[str, Any]) -> dict[str, Any]:
+    law = ((problem.get("scene") or {}).get("tip_law") or {})
+    outcomes = list(law.get("outcomes") or [])
+    if not outcomes:
+        return {"solver": "statics_ondevice", "error": "tip_law_missing", "outcome": None}
+    outcome = outcomes[0] if len(outcomes) == 1 else "depend"
+    return {"solver": "statics_ondevice", "engine": "tip law", "outcome": outcome,
+            "measurements": {"critical_push_height_m": law.get("critical_push_height_m"), "outcomes": outcomes},
+            "equations": ["tip before slip iff h > (w/2)/μ"]}
 
 
 def tip_check(scene: dict[str, Any]) -> dict[str, Any] | None:
@@ -1404,9 +1460,21 @@ def _effect_struct(problem: dict[str, Any], run: dict[str, Any]) -> dict[str, An
     """The effect atom, from the scene, the measurements and the outcome. The English is built beside it, not read back."""
     s, ms = problem.get("solver"), run.get("measurements") or {}
     outcome = str(run.get("outcome") or "")
-    if s in ("mujoco_wasm", "sympy_pyodide"):
+    if s in ("mujoco_wasm", "sympy_pyodide", "statics_ondevice"):
         scene = problem.get("scene") or {}
         subj = _rigid_subject(scene)
+        if s == "statics_ondevice" and outcome == "depend":
+            parts = []
+            seen = set((scene.get("tip_law") or {}).get("outcomes") or [])
+            if "slide" in seen:
+                parts.append(_karaka("slide", [subj], modifiers=[_mod("below", "the critical height", "adhikarana")]))
+            if "topple" in seen:
+                parts.append(_karaka("topple", [subj], modifiers=[_mod("above", "the critical height", "adhikarana")]))
+            if "stay" in seen:
+                parts.append(_karaka("stay", [subj], modifiers=[_mod("below", "the friction limit", "adhikarana")]))
+            if len(parts) == 1:
+                return parts[0]
+            return _karaka("coord", [], parts=parts, op="and")
         if outcome == "land":
             return _karaka("land", [subj, f"{ms['range_m']:g} meters"], particle="away",
                            modifiers=[_mod("after", f"{ms['flight_time_s']:g} seconds", "kala")])
@@ -1549,6 +1617,16 @@ def _reason_struct(problem: dict[str, Any], run: dict[str, Any]) -> dict[str, An
         learned = _learned_reason(problem, run)
         if learned:
             return learned
+    if s == "statics_ondevice":
+        law = ((problem.get("scene") or {}).get("tip_law") or {})
+        outcomes = list(law.get("outcomes") or [])
+        if len(outcomes) == 1 and outcomes[0] == "slide":
+            return _karaka("exceed", ["the height", "the critical height"], polarity="neg")
+        if len(outcomes) == 1 and outcomes[0] == "topple":
+            return _karaka("exceed", ["the push height", "the critical height"])
+        if len(outcomes) > 1:
+            return _karaka("exceed", ["the critical height", "a low push"])
+        return None
     if USE_TIP_CHECK and s == "mujoco_wasm" and problem.get("scene"):
         chk = tip_check(problem["scene"])
         if chk and run.get("outcome") == "topple":
