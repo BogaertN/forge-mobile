@@ -49,10 +49,42 @@
   function nounSenses(lex, word) {
     return ((lex && lex.senses && lex.senses(word)) || []).filter(s => s && s.pos === 'n');
   }
-  function subjectSense(lex, topic, chosen) {
+  function resonance() {
+    return root.ResonanceLexicon || (isNode ? require('./resonance_lexicon.js') : null);
+  }
+  function phaseOf(word) {
+    const R = resonance();
+    if (!R || !R.placeWord) return null;
+    const placed = R.placeWord(word);
+    return placed && placed.Phi ? placed.Phi : null;
+  }
+  function senseScore(sense, context) {
+    const R = resonance();
+    if (!R || !R.tokens) return 0;
+    const gloss = R.tokens((sense && (sense.gloss || sense.lexname)) || '');
+    const ctx = R.tokens(context);
+    let score = 0;
+    gloss.forEach(word => {
+      const phase = phaseOf(word);
+      if (!phase) return;
+      ctx.forEach(other => { if (phaseOf(other) === phase) score += 1; });
+    });
+    return score;
+  }
+  function resonantSense(lex, word, context) {
+    const senses = nounSenses(lex, word);
+    if (!senses.length) return null;
+    let best = senses[0];
+    let bestScore = -1;
+    senses.forEach(sense => {
+      const score = senseScore(sense, context);
+      if (score > bestScore) { best = sense; bestScore = score; }
+    });
+    return bestScore > 0 ? best : null;
+  }
+  function subjectSense(lex, topic, chosen, context) {
     if (chosen && (chosen.sid || chosen.id)) return chosen;
-    const senses = nounSenses(lex, topic);
-    return senses.find(s => s.lexname === 'noun.animal') || senses[0] || null;
+    return resonantSense(lex, topic, context || topic) || nounSenses(lex, topic)[0] || null;
   }
   function parentHead(lex, sense) {
     const parents = hyp(lex, sid(sense));
@@ -62,9 +94,10 @@
     if (sense.lexname === 'noun.body') return true;
     return ancestors(lex, sid(sense), 8).some(node => node.hop > 0 && node.head === 'body part');
   }
-  function onChain(lex, subject, word) {
+  function onChain(lex, subject, word, context) {
     const chain = ancestors(lex, sid(subject), DEPTH);
-    const senses = nounSenses(lex, word);
+    const sense = resonantSense(lex, word, context || word);
+    const senses = sense ? [sense] : nounSenses(lex, word);
     return chain.some(node => node.hop > 0 && (node.head === word || senses.some(s => sid(s) === node.id)));
   }
   function read(text, forge) {
@@ -103,10 +136,12 @@
     if (!word || word.length < 3) return { keep: false, relation: 'drop', reason: 'not_a_noun' };
     const senses = nounSenses(lex, word);
     if (!senses.length) return { keep: false, relation: 'drop', reason: 'not_a_noun' };
-    const subject = subjectSense(lex, topic, chosen);
-    if (senses.some(s => parentHead(lex, s) === 'class')) return { keep: false, relation: 'drop', reason: 'taxon_class' };
-    if (subject && onChain(lex, subject, word)) return { keep: true, relation: 'be', kind: 'class', word: phrase };
-    if (senses.some(s => isPart(lex, s))) return { keep: true, relation: 'have', kind: 'part', word: word };
+    const subject = subjectSense(lex, topic, chosen, String(topic || '') + ' ' + String(text || ''));
+    const predicate = resonantSense(lex, word, String(topic || '') + ' ' + String(text || ''));
+    const judged = predicate ? [predicate] : senses;
+    if (judged.some(s => parentHead(lex, s) === 'class')) return { keep: false, relation: 'drop', reason: 'taxon_class' };
+    if (subject && onChain(lex, subject, word, String(topic || '') + ' ' + String(text || ''))) return { keep: true, relation: 'be', kind: 'class', word: phrase };
+    if (judged.some(s => isPart(lex, s))) return { keep: true, relation: 'have', kind: 'part', word: word };
     return { keep: false, relation: 'drop', reason: 'off_chain' };
   }
   function say(clause) {

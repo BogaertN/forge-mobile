@@ -1,3 +1,11 @@
+## v4.9.306 — Clause splits and simulator plans read words (Nic, 2 Jan 2027)
+
+**Conflict:** A concessive split, a simulator plan, and a sense choice used regular expressions or a fixed sense order.
+
+**Where:** The clause split reads the subordinators as words. The simulator plan reads the frame and the tokens. A sense is chosen by resonance with the clause. C_min stays 0.87.
+
+**Resolution:** The sky sentence still splits into the concessive clause, the main clause, and the cause. A divider question still plans a divider. A snipe copula still keeps the game-bird kind.
+
 ## v4.9.305 — A mechanism receipt is weighed by its gate (Nic, 2 Jan 2027)
 
 **Conflict:** A mechanism-derived answer held at C 0.78 because the receipt was not weighed by the solver gate and had no phase placement. A circuit or buoyancy receipt with no scene never reached the admitted law. A scene plan repeated the subject on every line.

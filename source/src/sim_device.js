@@ -555,7 +555,8 @@
     if (!senses.length) return null;
     const promptWords = contentWords(prompt).filter(w => w !== topic);
     const personCue = promptWords.some(w => ({ born: 1, mathematician: 1, resident: 1, inventor: 1, native: 1, professor: 1 })[w]);
-    const blobs = (texts || []).map(t => String(t || '').toLowerCase());
+    const blobs = (texts || []).map(t => contentWords(t));
+    const R = root.ResonanceLexicon || (typeof require === 'function' ? require('./resonance_lexicon.js') : null);
     let best = null, bestScore = -1;
     senses.forEach((sense, index) => {
       const words = contentWords(sense.gloss);
@@ -564,9 +565,19 @@
       const distinctive = words.filter(w => !others[w]);
       const votes = blobs.filter(blob => distinctive.some(w => blob.indexOf(w) >= 0)).length;
       const context = promptWords.filter(w => words.indexOf(w) >= 0).length;
+      let resonance = 0;
+      if (R && R.placeWord) {
+        words.forEach(word => {
+          const phase = (R.placeWord(word) || {}).Phi;
+          if (!phase) return;
+          promptWords.concat(blobs.reduce((all, blob) => all.concat(blob), [])).forEach(other => {
+            if ((R.placeWord(other) || {}).Phi === phase) resonance += 1;
+          });
+        });
+      }
       let frequency = senses.length - index;
       if (sense.lexname === 'noun.person' && !personCue && senses.length > 1) frequency = 0;
-      const score = frequency + context * 3 + votes * 5;
+      const score = frequency + context * 3 + votes * 5 + resonance;
       if (score > bestScore) { best = sense; bestScore = score; }
     });
     return best;

@@ -8,7 +8,6 @@ the frame does not state come from remembered clauses or from Athena's two-publi
 from __future__ import annotations
 
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -128,9 +127,44 @@ _DIM_ROLE = {"tall": "height", "high": "height", "wide": "width", "deep": "depth
              "mass": "mass"}
 
 
+def _is_number(word: str) -> bool:
+    text = str(word or "")
+    if not text:
+        return False
+    seen_dot = False
+    for i, ch in enumerate(text):
+        if ch == "." and not seen_dot and i > 0 and i + 1 < len(text):
+            seen_dot = True
+            continue
+        if ch < "0" or ch > "9":
+            return False
+    return True
+
+
+def _is_int(word: str) -> bool:
+    text = str(word or "")
+    return bool(text) and all("0" <= ch <= "9" for ch in text)
+
+
+def _strip_article(text: str) -> str:
+    words = str(text or "").strip().split()
+    if words and words[0].lower() in {"a", "an", "the"}:
+        words = words[1:]
+    return " ".join(words).strip(" .")
+
+
+def _measure_phrase(text: str) -> dict[str, str] | None:
+    words = str(text or "").split()
+    dims = {"tall", "high", "wide", "deep", "long", "thick"}
+    for i in range(len(words) - 2):
+        if _is_number(words[i]) and words[i + 1].isalpha() and words[i + 2].lower().strip(".,") in dims:
+            return {"num": words[i], "unit": words[i + 1].lower(), "dim": words[i + 2].lower().strip(".,")}
+    return None
+
+
 def _phrase_of(np: dict[str, Any] | None) -> str:
     text = str((np or {}).get("text") or _head(np))
-    return re.sub(r"^(?:a|an|the)\s+", "", text, count=1, flags=re.I).strip()
+    return _strip_article(text)
 
 
 def stated_props(part: dict[str, Any]) -> dict[str, Any]:
@@ -218,9 +252,9 @@ def memory_facts(rows: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
                 elif pred.get("type") == "np" and pred.get("num") is not None:
                     stated = [{"num": pred.get("num"), "unit": _head(pred), "dim": "mass"}]
                 elif pred.get("text"):
-                    m = re.search(r"(\d+(?:\.\d+)?)\s+([a-z]+)\s+(tall|high|wide|deep|long|thick)", str(pred.get("text")), re.I)
-                    if m:
-                        stated = [{"num": m.group(1), "unit": m.group(2).lower(), "dim": m.group(3).lower()}]
+                    measured = _measure_phrase(str(pred.get("text")))
+                    if measured:
+                        stated = [measured]
             if not stated:
                 continue
             props = stated_props({"stated": stated})
@@ -309,7 +343,7 @@ def _token_pairs(part: dict[str, Any]) -> list[tuple[float, str]]:
     out = []
     for i, t in enumerate(toks):
         w = str(t.get("w") or "")
-        if re.fullmatch(r"\d+(?:\.\d+)?", w):
+        if _is_number(w):
             nxt = str((toks[i + 1].get("w") if i + 1 < len(toks) else "") or "").lower()
             out.append((float(w), nxt))
     return out
@@ -318,7 +352,7 @@ def _token_pairs(part: dict[str, Any]) -> list[tuple[float, str]]:
 def _token_state(part: dict[str, Any]) -> int:
     toks = part.get("tokens") or []
     for i, t in enumerate(toks):
-        if str(t.get("w") or "") == "state" and i + 1 < len(toks) and re.fullmatch(r"\d+", str(toks[i + 1].get("w") or "")):
+        if str(t.get("w") or "") == "state" and i + 1 < len(toks) and _is_int(str(toks[i + 1].get("w") or "")):
             return int(toks[i + 1]["w"])
     return 0
 
@@ -327,16 +361,25 @@ def _token_theta(part: dict[str, Any], question: str = "") -> float:
     words = [str(t.get("w") or "") for t in (part.get("tokens") or [])]
     if "/" in words:
         i = words.index("/")
-        if i + 1 < len(words) and re.fullmatch(r"\d+", words[i + 1]):
+        if i + 1 < len(words) and _is_int(words[i + 1]):
             return 1.0 / float(words[i + 1])
     for w in words:
-        m = re.fullmatch(r"(?:pi|π)/(\d+)", w, re.I)
-        if m:
-            return 1.0 / float(m.group(1))
+        low = w.lower()
+        if low.startswith("pi/") or w.startswith("π/"):
+            tail = w.split("/", 1)[1]
+            if _is_int(tail) and int(tail) != 0:
+                return 1.0 / float(tail)
     # The tokenizer keeps "pi" and "2" and drops the slash. The question still has it.
-    m = re.search(r"(?:pi|π)\s*(?:/|over)\s*(\d+)", str(question or ""), re.I)
-    if m:
-        return 1.0 / float(m.group(1))
+    raw = str(question or "")
+    parts = raw.replace("π", "pi").split()
+    for i, word in enumerate(parts):
+        low = word.lower().strip(".,")
+        if low in {"pi/2", "pi/4", "pi/8"} or (low.startswith("pi/") and _is_int(low[3:]) and int(low[3:]) != 0):
+            return 1.0 / float(low.split("/", 1)[1])
+        if low == "pi" and i + 2 < len(parts) and parts[i + 1].lower() in {"/", "over"} and _is_int(parts[i + 2].strip(".,")):
+            denom = int(parts[i + 2].strip(".,"))
+            if denom:
+                return 1.0 / float(denom)
     return 1.0
 
 
@@ -466,7 +509,7 @@ def read(question: str, frame: dict[str, Any] | None = None, facts: list[dict[st
         words = [str(t.get("w") or "") for t in (locus.get("tokens") or [])]
         alt = None
         for i, w in enumerate(words):
-            if re.fullmatch(r"\d+(?:\.\d+)?", w) and i + 1 < len(words):
+            if _is_number(w) and i + 1 < len(words):
                 unit = words[i + 1].lower().rstrip(".")
                 if unit in _UNIT_M:
                     alt = float(w) * _UNIT_M[unit]
@@ -474,7 +517,7 @@ def read(question: str, frame: dict[str, Any] | None = None, facts: list[dict[st
         body = "earth"
         for w in reversed(words):
             low = w.lower().rstrip(".")
-            if low and low not in stop and not re.fullmatch(r"\d+(?:\.\d+)?", low):
+            if low and low not in stop and not _is_number(low):
                 body = low
                 break
         return {"question": q, "frame": fr, "kind": "orbit", "body": body, "altitude_m": alt,
@@ -653,13 +696,14 @@ def continue_scene(prior: dict[str, Any] | None, follow_frame: dict[str, Any] | 
     noun = str(body.get("phrase") or body.get("noun") or "").strip()
     if not noun:
         return None
-    if not re.match(r"^(a|an|the)\b", noun, re.I):
+    first = noun.split()[0].lower() if noun.split() else ""
+    if first not in {"a", "an", "the"}:
         noun = ("an " if noun[:1].lower() in "aeiou" else "a ") + noun
     # Keep the body that was already compiled (stated size, or a size two publishers agreed).
     # A follow-up that only names a new point or surface must not fall back to a square default.
     defaulted = set(scene.get("defaulted") or [])
-    art_m = re.match(r"^(a|an|the)\s+(.*)$", noun, re.I)
-    art, name = (art_m.group(1), art_m.group(2)) if art_m else ("a", noun)
+    bits = noun.split(None, 1)
+    art, name = (bits[0], bits[1]) if len(bits) == 2 and bits[0].lower() in {"a", "an", "the"} else ("a", noun)
     mass_bit = ""
     if "mass" not in defaulted and isinstance(body.get("mass"), (int, float)) and float(body["mass"]) > 0:
         mass_bit = f"{float(body['mass']):g} kilogram "
@@ -719,7 +763,7 @@ def continue_scene(prior: dict[str, Any] | None, follow_frame: dict[str, Any] | 
 def _resume_buoyancy(reading: dict[str, Any], supplement: dict[str, Any] | None) -> dict[str, Any]:
     """A subtype reply keeps the patient and the fluid, and the named material is looked up again."""
     sup = supplement if isinstance(supplement, dict) else {}
-    phrase = re.sub(r"^(?:a|an|the)\s+", "", str(sup.get("phrase") or "").strip(), count=1, flags=re.I).strip(" .")
+    phrase = _strip_article(str(sup.get("phrase") or ""))
     patient = str(reading.get("patient") or "").strip()
     fluid = str(reading.get("fluid") or "").strip()
     if not phrase or not patient or not fluid:
@@ -746,7 +790,7 @@ def resume_pending(question: str, frame: dict[str, Any] | None, supplement: dict
         return {"ok": False, "reason": reading.get("reason") or "pending_unreadable", "calls_llm": False}
     sup = supplement if isinstance(supplement, dict) else {}
     stated = stated_props({"stated": sup.get("stated") or []})
-    phrase = re.sub(r"^(?:a|an|the)\s+", "", str(sup.get("phrase") or "").strip(), count=1, flags=re.I).strip(" .")
+    phrase = _strip_article(str(sup.get("phrase") or ""))
     noun = phrase or str(reading.get("phrase") or reading.get("patient") or "").strip()
     if not noun:
         return {"ok": False, "reason": "no_patient", "calls_llm": False}
