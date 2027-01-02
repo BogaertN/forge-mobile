@@ -81,7 +81,7 @@ function register(C, expect) {
     const fact = WF.upsert({ text: story.story, taint: 'sandbox', atom: story });
     expect(fact.ok === false && WF.rows().length === 0, JSON.stringify(fact));
     const app = fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8');
-    expect(app.includes('KDreamBranch.prose') && app.includes('row.creative.stored = false') && !app.includes("'Imagined. '"), 'the spoken story is the gathered prose and is not proposed for storage');
+    expect(!app.includes('row.reply = told') && app.includes('row.creative.stored = false') && !app.includes("'Imagined. '"), 'the spoken story comes from the creative lane and is not proposed for storage');
     WF.clear();
   });
   C('R4302', 'a kinship inverse answers the licensed relation', () => {

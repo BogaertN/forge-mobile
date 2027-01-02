@@ -1,3 +1,13 @@
+## v4.9.303 — Creative speech is measured and a story keeps its event frames (Nic, 2 Jan 2027)
+
+**Conflict:** The creative lane spoke without a measured manifest, and a story treated an etymology participle and a range origin as events.
+
+**Where:** Creative text is placed, drift-measured, and scored for coherence before it is spoken. It stays sandbox-tainted and is not stored. A naming or etymology frame is not a story event. An infinitive keeps its to. Wintering keeps the location role.
+
+**Resolution:** C_min 0.87, Echo 0.85 to speak and 0.97 to write, drift 0.35 with a hard stop at 0.80. No model. Creative speech is not a fact, so C_min still blocks admission and the write. A clean drift may still be spoken as imagined text.
+
+Proof: `verify/r4310_suite.js`.
+
 ## v4.9.302 — Sandbox writes stay sealed and a quarantined dream is previewed (Nic, 2 Jan 2027)
 
 **Conflict:** Learning and simulation receipts could keep a sandbox-tainted row, and a quarantined dream retired without the quarantine engine.

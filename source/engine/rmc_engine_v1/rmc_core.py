@@ -587,18 +587,51 @@ def _creative_result(question: str, piece: dict[str, Any]) -> dict[str, Any]:
         })
     if not sentences:
         sentences = [{"text": text, "atom": None, "verbatim": True, "role": "creative"}]
+    from rmc_engine_v1.band_tuning import place
+    from rmc_engine_v1.world_model_v1 import _drift_for
+    placed = place(text, 9)
+    phase = int(placed.get("phase") or 9)
+    premises = []
+    for fact in piece.get("facts") or []:
+        if not isinstance(fact, dict) or not fact.get("text"):
+            continue
+        premises.append({
+            "id": str(fact.get("id") or "fact"),
+            "text": str(fact.get("text") or ""),
+            "source": "creative",
+            "confidence": "high" if fact.get("fact") is True else "medium",
+            "quarantined": fact.get("fact") is not True,
+        })
+    measured_drift = _drift_for(text, premises, ["Φ" + str(phase)])
+    eps = float(measured_drift.get("epsilon_s") or 0.0)
+    coherence = round(float(measured_drift.get("coherence_measured") or 0.0), 6)
+    gate = admit_gate({
+        "epsilon_s": eps,
+        "coherence": coherence,
+        "phase_ok": 1 <= phase <= 9,
+        "phase_path": ["Φ" + str(phase)],
+        "circuit_breaker": eps >= 0.8,
+        "sigma_res": float(measured_drift.get("sigma_res") or 0.0),
+    }, apply_to_ask=False)
+    region = str(gate.get("drift_region") or "")
+    hard = gate.get("disposition") in ("hard_stop", "forbidden", "quarantine", "correct") or region != "clean"
+    piece = dict(piece)
+    piece["taint"] = "sandbox"
+    piece["stored"] = False
+    piece["gate"] = gate
     return {
         "ok": True, "foundations": True, "live": True, "engine": "rmc_engine_v1", "calls_llm": False, "model_invoked": False,
-        "product_reply": True, "reply": text, "held": False, "route": "creative", "answer_path": "creative",
-        "coherence": None, "drift": None,
+        "product_reply": not hard, "reply": None if hard else text, "held": hard, "route": "creative", "answer_path": "creative",
+        "coherence": coherence, "drift": {"epsilon_s": eps, "region": region, "placement": placed},
         "echo": {"score": 1.0 if piece.get("well_formed") else 0.0, "pass": bool(piece.get("well_formed")), "min": None, "method": "creative_grammar"},
-        "admit": {"disposition": "creative", "applied_to_ask": False, "rule": "CREATIVE-NOT-A-FACT"},
+        "admit": {"disposition": "creative" if not hard else gate.get("disposition"), "applied_to_ask": False, "rule": "CREATIVE-NOT-A-FACT", "gate": gate, "coherence_ok": gate.get("coherence_ok") is True},
         "creative": piece,
         "memory_write": {"committed": False, "proposed": False, "rule": "CREATIVE-NOT-A-FACT", "calls_llm": False},
         "outward": {"schema": "forge.outward/v1", "measured_text": text, "form": piece.get("form") or "prose", "sentences": sentences, "quotes": quotes[:8]},
         "world_model": {"derive": {"status": "creative", "reason": "composed from cited facts and sims", "survivor": {"how": "WM-CREATIVE", "text": text, "spoken": text}}},
         "question": question,
         "needs_libs": piece.get("needs_libs") or None,
+        "taint": "sandbox",
     }
 
 

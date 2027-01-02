@@ -1,5 +1,5 @@
 {
-  "version": "4.9.302",
+  "version": "4.9.303",
   "features": [
     {
       "id": "A-01",
@@ -4453,13 +4453,23 @@
         "verify/r4309_suite.js",
         "CONFLICTS.md v4.9.302"
       ]
+    },
+    {
+      "id": "R4310-CREATIVE-STORY",
+      "name": "Creative speech is measured, and a story keeps event frames",
+      "claim": "Partial",
+      "note": "4.9.303: the creative lane measures drift and coherence, stays sandbox-tainted, and does not write. A story drops etymology and naming frames, realizes an infinitive with to, and keeps the wintering location role.",
+      "proof": [
+        "verify/r4310_suite.js",
+        "CONFLICTS.md v4.9.303"
+      ]
     }
   ],
-  "count": 405,
+  "count": 406,
   "claims": {
     "Implemented": 112,
     "Not feasible on phone": 28,
-    "Partial": 209,
+    "Partial": 210,
     "Missing": 9,
     "Out of scope / parked": 47
   }

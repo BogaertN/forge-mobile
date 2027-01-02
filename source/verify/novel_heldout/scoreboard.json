@@ -293,6 +293,12 @@
       "single": { "spoke": 38, "held": 10, "n": 48 },
       "composite": { "spoke": 16, "held": 6, "n": 22 },
       "note": "Standing counts are unchanged. Sandbox writes stay out of learning and receipts, and a quarantined dream is previewed. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
+    },
+    {
+      "version": "4.9.303",
+      "single": { "spoke": 38, "held": 10, "n": 48 },
+      "composite": { "spoke": 16, "held": 6, "n": 22 },
+      "note": "Standing counts are unchanged. Creative speech is measured and stays untainted as a fact. A story drops etymology frames, keeps an infinitive, and keeps the wintering location. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age."
     }
   ]
 }

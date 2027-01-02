@@ -50,6 +50,7 @@
 | 4.9.300 | 38 | 10 | 16 | 6 |
 | 4.9.301 | 38 | 10 | 16 | 6 |
 | 4.9.302 | 38 | 10 | 16 | 6 |
+| 4.9.303 | 38 | 10 | 16 | 6 |
 
 4.9.259 auto-admits a Gilligan-clean rule. The standing set has no three-case induction, so its counts stay the same. Holds are missing physical slots, unknown substances, and unknown nouns.
 
@@ -138,6 +139,8 @@
 4.9.301 leaves the standing counts unchanged. Dream branches and Athena claims use measured drift, recall, parse, and Gilligan. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age.
 
 4.9.302 leaves the standing counts unchanged. Sandbox writes stay out of learning and receipts, and a quarantined dream is previewed. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age.
+
+4.9.303 leaves the standing counts unchanged. Creative speech is measured and is not stored as a fact. A story drops etymology frames, keeps an infinitive, and keeps the wintering location. The remaining holds are missing depth or shape, cork density, a counterfactual with no prior scene, unknown names, and self-age.
 
 Fresh composites in `source/verify/novel_heldout/composites_259.js` (not imported by product code): 5 spoke, 1 held, n 6. The held item is the last turn of the handoff, after a new counterexample archived the rule. The earlier turns of that item spoke: induced whiskers (C 0.910, Echo 1), the stored kind sentence, the quillon push (topples), and 17% of 640 = 108.8.
 
