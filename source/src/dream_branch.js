@@ -852,8 +852,9 @@
     adjuncts.forEach(adj => {
       const role = String(adj.role || '');
       const noun = headOf(adj.np);
-      if (!noun) return;
+      if (!noun || /^(non-stop|about|nonstop)$/.test(noun)) return;
       if (role === 'kala' || adj.prep === 'during' || /^(spring|summer|autumn|winter|night|day|morning|evening)$/.test(noun)) time = noun;
+      else if (adj.prep === 'to' || adj.prep === 'from') { location = noun; prep = adj.prep; }
       else if (!location) { location = noun; prep = adj.prep || 'in'; }
     });
     if (!patient) {
@@ -889,7 +890,7 @@
   function simplifySentences(topic, text, forge) {
     const name = String(topic || '').toLowerCase();
     const lex = forge && forge.lexicon;
-    let raw = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    let raw = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/\b\d[\d,]*(?:\.\d+)?\s*(?:km|mi|m|days?)?\b/gi, ' ').replace(/\s+/g, ' ').trim();
     if (!name || !raw) return [];
     if (raw.toLowerCase().indexOf(name) < 0 && !/^(they|it|these|those|their)\b/i.test(raw) && !/\bdiet consists of\b/i.test(raw)) return [];
     const diet = raw.match(/\bdiet consists of (.+)$/i);
@@ -904,7 +905,10 @@
         return lead + (third || verb);
       });
     }
-    raw = raw.replace(new RegExp('^(?:the\\s+)?' + name + '\\b', 'i'), 'A ' + name);
+    raw = raw.replace(new RegExp('^(?:the\\s+)?' + name + '\\b', 'i'), (/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name);
+    raw = raw.replace(new RegExp('\\b(?:a|an|the)\\s+(?:male|female|young)\\s+(?:[a-z-]+\\s+){0,3}' + name + '\\b', 'i'), (/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name);
+    const said = raw.match(new RegExp(name + '\\b[\\s\\S]{0,48}?\\b(fly|flies|flew|migrate|migrates|migrated|nest|nests|nested|feed|feeds|fed|wade|wades|waded)\\b([\\s\\S]*)$', 'i'));
+    if (said) raw = (/^[aeiou]/i.test(name) ? 'An ' : 'A ') + name + ' ' + said[1] + said[2];
     const parts = raw.split(/,\s+(?=[a-z]+ing\b)|\s+and\s+(?=(?:[a-z]+ing|feed|feeds|live|lives|breed|breeds|migrate|migrates|nest|nests|eat|eats|wade|wades|hunt|hunts|prey|preys|frequent|frequents)\b)/i);
     return parts.map(part => {
       let piece = part.trim().replace(/[.]+$/, '');
@@ -935,7 +939,7 @@
         bits.forEach(bit => {
           if (!bit || bit.parsed === false) return;
           const frame = frameFromClause(String(topic || '').toLowerCase(), variant, bit, row);
-          if (!frame || /^(be|have|tend|distinguish|can)$/.test(frame.action)) return;
+          if (!frame || /^(be|have|tend|distinguish|can|consist)$/.test(frame.action)) return;
           if (frame.kind === 'event' && !frame.location && !frame.patient && !frame.time) return;
           if (frames.every(old => old.text !== frame.text && !(old.action === frame.action && old.location === frame.location && old.patient === frame.patient))) frames.push(frame);
         });
@@ -985,7 +989,7 @@
     const diet = rows.filter(frame => frame.kind === 'diet');
     const breeding = rows.filter(frame => frame.kind === 'breeding' || frame.kind === 'migration');
     const conflict = rows.filter(frame => frame.kind === 'conflict');
-    const events = rows.filter(frame => frame.kind === 'event' && verbMotion(lex, frame.action));
+    const events = rows.filter(frame => frame.kind === 'event' && frame.action !== 'consist' && (verbMotion(lex, frame.action) || frame.patient || frame.location));
     const orders = [
       habitat.slice(0, 1).concat(breeding.slice(0, 1), diet.slice(0, 1), conflict.slice(0, 1), events, habitat.slice(1), breeding.slice(1), diet.slice(1), conflict.slice(1)),
       habitat.concat(diet, events, breeding, conflict),
