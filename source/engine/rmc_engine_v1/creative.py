@@ -446,18 +446,16 @@ def _walk_clauses(cl: Any):
 
 
 def _sim_about(sim: dict[str, Any], heads: list[str], facts: list[dict[str, Any]]) -> bool:
-    """A simulator result belongs only when its question names the topic or a noun in the topic's facts."""
-    blob = (str(sim.get("question") or "") + " " + str(sim.get("text") or "")).lower()
-    if any(h and h in blob for h in heads):
-        return True
-    nouns = set()
+    """A simulator result belongs when resonance recall finds the topic or a fact concept in it."""
+    from rmc_engine_v1.resonance_recall import _concept_ids, question_concepts
+    blob = str(sim.get("question") or "") + " " + str(sim.get("text") or "")
+    found = _concept_ids(blob) | question_concepts(blob)
+    wanted = set()
+    for head in heads:
+        wanted |= _concept_ids(str(head or "")) | question_concepts(str(head or ""))
     for fact in facts:
-        clause = fact.get("clause") if isinstance(fact.get("clause"), dict) else {}
-        for role in ("kartr", "karma", "pred"):
-            np = clause.get(role)
-            if isinstance(np, dict) and np.get("head"):
-                nouns.add(str(np.get("head")).lower())
-    return any(n in blob for n in nouns if n not in set(heads))
+        wanted |= _concept_ids(str(fact.get("text") or ""))
+    return bool(found and wanted and (found & wanted))
 
 
 def _fact_picture(facts: list[dict[str, Any]], topic: str | None) -> dict[str, Any]:
@@ -746,6 +744,17 @@ def compose(question: str, frame: dict[str, Any] | None, memory: dict[str, Any] 
                 "facts": [], "sims": [], "math": [], "lines": [gap], "beats": [gap],
                 "well_formed": bool(gap.get("text")), "athena": athena, "gather": gathered["summary"], "needs_libs": needs_libs,
             }
+    events = memory.get("creative_events") if isinstance(memory.get("creative_events"), list) else []
+    planned = [str(item).strip() for item in events if str(item or "").strip()]
+    if planned and act in ("narrate", "compose"):
+        beats = [{"text": line if line.endswith((".", "!", "?")) else line + ".", "kind": "event", "imagined": True} for line in planned]
+        text = _format(form, beats)
+        return {
+            "text": text, "form": form, "persisted": False, "calls_llm": False,
+            "facts": facts, "sims": sims, "math": maths, "lines": beats, "beats": beats,
+            "well_formed": bool(text), "athena": athena, "gather": gathered["summary"], "needs_libs": needs_libs,
+            "taint": "sandbox", "imagined": True,
+        }
     topic = heads[0] if heads else None
     beats = _arc(form, tense, facts, sims, maths, topic)
     if not beats:

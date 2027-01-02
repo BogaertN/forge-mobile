@@ -587,18 +587,38 @@ def _creative_result(question: str, piece: dict[str, Any]) -> dict[str, Any]:
         })
     if not sentences:
         sentences = [{"text": text, "atom": None, "verbatim": True, "role": "creative"}]
+    from rmc_engine_v1.band_tuning import place
+    from rmc_engine_v1.world_model_v1 import _drift_for
+    placed = place(text, 9)
+    phase = int(placed.get("phase") or 9)
+    measured_drift = _drift_for(text, [], ["Φ" + str(phase)])
+    eps = float(measured_drift.get("epsilon_s") or 0.0)
+    coherence = round(max(0.0, 1.0 - eps), 6)
+    gate = admit_gate({
+        "epsilon_s": eps,
+        "coherence": coherence,
+        "phase_ok": True,
+        "phase_path": ["Φ" + str(phase)],
+        "circuit_breaker": eps >= 0.8,
+        "sigma_res": 0.0,
+    }, apply_to_ask=False)
+    hard = gate.get("disposition") in ("hard_stop", "forbidden", "quarantine")
+    piece = dict(piece)
+    piece["taint"] = "sandbox"
+    piece["stored"] = False
     return {
         "ok": True, "foundations": True, "live": True, "engine": "rmc_engine_v1", "calls_llm": False, "model_invoked": False,
-        "product_reply": True, "reply": text, "held": False, "route": "creative", "answer_path": "creative",
-        "coherence": None, "drift": None,
+        "product_reply": not hard, "reply": None if hard else text, "held": hard, "route": "creative", "answer_path": "creative",
+        "coherence": coherence, "drift": {"epsilon_s": eps, "region": gate.get("drift_region"), "placement": placed},
         "echo": {"score": 1.0 if piece.get("well_formed") else 0.0, "pass": bool(piece.get("well_formed")), "min": None, "method": "creative_grammar"},
-        "admit": {"disposition": "creative", "applied_to_ask": False, "rule": "CREATIVE-NOT-A-FACT"},
+        "admit": {"disposition": "creative" if not hard else gate.get("disposition"), "applied_to_ask": False, "rule": "CREATIVE-NOT-A-FACT", "gate": gate},
         "creative": piece,
         "memory_write": {"committed": False, "proposed": False, "rule": "CREATIVE-NOT-A-FACT", "calls_llm": False},
         "outward": {"schema": "forge.outward/v1", "measured_text": text, "form": piece.get("form") or "prose", "sentences": sentences, "quotes": quotes[:8]},
         "world_model": {"derive": {"status": "creative", "reason": "composed from cited facts and sims", "survivor": {"how": "WM-CREATIVE", "text": text, "spoken": text}}},
         "question": question,
         "needs_libs": piece.get("needs_libs") or None,
+        "taint": "sandbox",
     }
 
 

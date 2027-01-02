@@ -556,23 +556,11 @@ async function say(text) { if (lexState.core === 'loading') { queue.push(text); 
     if (blocked) row = { ok: true, held: true, reply: null, product_reply: false, route: 'RETRACTED', trace: { rule: 'RETRACTED', status: blocked.status, hash: blocked.hash, reason: blocked.reason, calls_llm: false }, calls_llm: false };
     else if (!(await engineReady())) row = { ok: false, held: true, reply: null, route: 'engine_unavailable', drift: null, coherence: null, echo: { score: 0, pass: false }, admit: { disposition: 'held' }, stages: [], calls_llm: false };
     else row = await KRMCCore.run(Object.assign({ question: qtext, live: true, dry_run: false, memory: memory }, askCtx.sense ? { sense: askCtx.sense } : {}));
-    if (memory.creative_events && memory.creative_events.length && (memory.creative_act === 'narrate' || memory.creative_act === 'compose')) {
-      if (!row) row = { ok: true, held: false, calls_llm: false };
-      if (!row.creative) row.creative = { imagined: true, stored: false, lines: [] };
+    if (row && row.creative && (memory.creative_act === 'narrate' || memory.creative_act === 'compose')) {
       row.creative.imagined = true;
-      const gathered = memory.creative_clauses;
-      const lines = ((gathered && gathered.gloss_lines) || []).concat((gathered && gathered.clauses) || []);
-      const told = window.KDreamBranch && KDreamBranch.prose ? KDreamBranch.prose(gathered && gathered.topic, lines, memory.creative_sims, memory.creative_act, memory.creative_events, forge) : '';
-      if (told) {
-        row.reply = told;
-        row.product_reply = true;
-        row.held = false;
-        row.route = 'creative';
-        row.creative.story = told;
-        row.creative.label = 'imagined';
-        row.creative.stored = false;
-        if (row.memory_write) { row.memory_write.committed = false; row.memory_write.proposed = false; }
-      }
+      row.creative.stored = false;
+      row.creative.label = 'imagined';
+      if (row.memory_write) { row.memory_write.committed = false; row.memory_write.proposed = false; }
     }
     else if (row && !row.creative && window.KDreamBranch && window.KMechanisms && KDreamBranch.consider) {
       const hypo = KDreamBranch.consider(KMechanisms.admitted(), 'factual');

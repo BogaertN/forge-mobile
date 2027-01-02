@@ -6,7 +6,7 @@
 (function (root) {
 'use strict';
 const HELD = 'The answer is held.';
-const BUNDLE = { url: 'data/py/rmc_engine_bundle.json', sri: 'sha384-YsZiLv5ZkE9dWCwR2FNUSj0r5Qgqr0aEPij+0Ovgq7S1SUh5r9taPkxd2BRSGVtf' };
+const BUNDLE = { url: 'data/py/rmc_engine_bundle.json', sri: 'sha384-dIQeTd+gdtiDHmwsQjXe2M0OoBO6jInfA2Frwvahpz5n/9KLR67BpqwASMJcRf+l' };
 function held(extra) { return Object.assign({ ok: false, engine: 'rmc_engine_v1', reply: HELD, admitted: false, held: true, fallback: true, calls_llm: false, model_invoked: false }, extra || {}); }
 function askSync(payload) {
   if (typeof require !== 'function') return held({ error: 'browser_uses_worker' });
