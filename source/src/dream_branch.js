@@ -847,7 +847,12 @@
     }
     const head = Array.isArray(np.head) ? np.head.map(String) : String(np.head || '').split(/\s+/).filter(Boolean);
     const text = String(np.text || '').replace(/^(the|a|an)\s+/i, '').trim();
-    const surface = Array.isArray(np.surface) ? np.surface.slice() : (text ? text.split(/\s+/).filter(Boolean) : head.slice());
+    const rawSurface = Array.isArray(np.surface) ? np.surface.slice() : (text ? text.split(/\s+/).filter(Boolean) : head.slice());
+    const skip = {};
+    (np.adjs || []).forEach(adj => { skip[String(adj).toLowerCase()] = 1; });
+    let cut = 0;
+    while (cut < rawSurface.length - 1 && skip[String(rawSurface[cut]).toLowerCase()]) cut++;
+    const surface = rawSurface.slice(cut);
     return {
       det: np.det || null,
       plural: !!np.plural,
@@ -1103,6 +1108,7 @@
           const kept = frame && !frame.dropped ? frame : null;
           [kept, extra].forEach(item => {
             if (!item || item.action === 'be' || item.action === 'have' || item.action === 'tend' || item.action === 'distinguish' || item.action === 'can' || item.action === 'consist' || item.action === 'range' || item.action === 'vary' || item.action === 'know') return;
+            if (item.action === 'include' || item.action === 'consist') return;
             if (item.kind === 'event' && !item.location && !item.patient && !item.time) return;
             if (frames.every(old => old.text !== item.text && !(old.action === item.action && old.location === item.location && old.patient === item.patient))) frames.push(item);
           });
@@ -1356,6 +1362,23 @@
     if (!phrase || phrase.toLowerCase() === name) return '';
     return phrase;
   }
+  function namedAfterKind(topic, phrase, sentence) {
+    const words = String(phrase || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const head = words[words.length - 1] || '';
+    if (head !== 'species' && head !== 'bird' && head !== 'animal' && head !== 'member' && head !== 'kind') return phrase;
+    const name = String(topic || '').toLowerCase();
+    const parts = String(sentence || '').split(',').map(part => part.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    for (let i = 0; i < parts.length; i++) {
+      const clean = parts[i].replace(/["']/g, '').replace(/[.!?]+$/, '').replace(/^(the|a|an)\s+/i, '').trim();
+      const low = clean.toLowerCase();
+      const tokens = low.split(/\s+/).filter(Boolean);
+      if (!low || low === name || low.indexOf(name) < 0 || tokens.length > 5) continue;
+      if (tokens.indexOf('refer') >= 0 || tokens.indexOf('refers') >= 0 || tokens.indexOf('denote') >= 0 || tokens.indexOf('denotes') >= 0) continue;
+      if (low === String(phrase || '').toLowerCase()) continue;
+      return clean;
+    }
+    return '';
+  }
   function aliasOf(topic, sentences, forge) {
     const Q = isNode ? require('./qframe.js') : root.KQFrame;
     const rows = sentences || [];
@@ -1368,7 +1391,7 @@
         try { clause = Q && Q.clause ? Q.clause(pieces[p], forge) : null; } catch (e) { clause = null; }
         const bits = clause && clause.sentences ? clause.sentences : [clause];
         for (let b = 0; b < bits.length; b++) {
-          const alias = aliasFromClause(topic, bits[b]);
+          const alias = namedAfterKind(topic, aliasFromClause(topic, bits[b]), text);
           if (alias) return alias;
         }
       }
