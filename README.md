@@ -54,12 +54,11 @@ Live anchors still carry `provenance.supersedes` for replacements that remain pu
 
 Current counts: anchors=3121, admitted_contributions=0, sources=278, public_supersede_records=12.
 
-## Near-live trigger (optional, not enabled)
+## Near-live trigger
 
 A 15-minute schedule already keeps this branch current and keeps the free Supabase
-project from pausing. To refresh within seconds of a new fact, Nic would add a
-Database Webhook or Edge Function that POSTs GitHub `repository_dispatch` with
-`event_type=supabase-backup`. That caller needs a GitHub token stored in Supabase.
-This repo does not add that token.
+project from pausing. After Nic stores Vault secret `github_backup_dispatch_token`,
+statement triggers on `kb.anchors` and `kb.contributions` dispatch this workflow on
+`main` at most once per 2 minutes. The token is not stored in this repository.
 
 Manual refresh: Actions → Supabase backup → Run workflow.
