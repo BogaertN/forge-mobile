@@ -861,11 +861,16 @@
       if (on && /^(feed|eat|prey|hunt)$/.test(verb)) location = location || '';
     }
     const food = (!patient && adjuncts.find(adj => adj && adj.prep === 'on' && headOf(adj.np))) ? headOf(adjuncts.find(adj => adj.prep === 'on').np) : patient;
+    if (!location && /^(live|dwell|inhabit|frequent)$/.test(verb) && (food || patient)) {
+      location = food || patient;
+      prep = 'in';
+    }
     let kind = 'event';
-    if (/^(live|dwell|inhabit|occur)$/.test(verb) && location) kind = 'habitat';
+    if (/^(live|dwell|inhabit|occur|frequent)$/.test(verb) && (location || food || patient)) kind = 'habitat';
     else if (/^(eat|feed)$/.test(verb) && food) kind = 'diet';
     else if (verb === 'prey' || verb === 'hunt') kind = agent && agent !== topic && agent !== topic + 's' ? 'conflict' : 'diet';
     else if (/^(migrate|move)$/.test(verb)) kind = 'migration';
+    if (kind === 'migration' && !location && food) location = food;
     else if (/^(nest|breed)$/.test(verb)) kind = 'breeding';
     return {
       text: String(text || ''),
@@ -881,19 +886,55 @@
       imagery: !(row && row.admitted === true)
     };
   }
+  function simplifySentences(topic, text, forge) {
+    const name = String(topic || '').toLowerCase();
+    const lex = forge && forge.lexicon;
+    let raw = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!name || !raw) return [];
+    if (raw.toLowerCase().indexOf(name) < 0 && !/^(they|it|these|those)\b/i.test(raw)) return [];
+    const plural = new RegExp('^(?:the\\s+)?' + name + 's\\b', 'i');
+    if (plural.test(raw)) {
+      raw = raw.replace(plural, 'A ' + name);
+      raw = raw.replace(new RegExp('^(A ' + name + '\\s+(?:usually\\s+)?)([a-z]+)\\b', 'i'), (all, lead, verb) => {
+        const G = grammar();
+        const third = G && G.inflect ? G.inflect(verb, 'pres3') : '';
+        return lead + (third || verb);
+      });
+    }
+    raw = raw.replace(new RegExp('^(?:the\\s+)?' + name + '\\b', 'i'), 'A ' + name);
+    const parts = raw.split(/,\s+(?=[a-z]+ing\b)|\s+and\s+(?=(?:[a-z]+ing|feed|feeds|live|lives|breed|breeds|migrate|migrates|nest|nests|eat|eats|wade|wades|hunt|hunts|prey|preys|frequent|frequents)\b)/i);
+    return parts.map(part => {
+      let piece = part.trim().replace(/[.]+$/, '');
+      const ing = piece.match(/^([a-z]+)ing\b(.*)$/i);
+      const bare = piece.match(/^(feed|live|breed|migrate|nest|eat|wade|hunt|prey|frequent)(s)?\b(.*)$/i);
+      if (ing) {
+        const stem = ingStem(ing[1] + 'ing', lex) || (ing[1] + ( /e$/.test(ing[1]) ? '' : 'e'));
+        piece = 'A ' + name + ' ' + stem + 's' + ing[2];
+      } else if (bare) {
+        const G = grammar();
+        const third = G && G.inflect ? G.inflect(bare[1].toLowerCase(), 'pres3') : bare[1];
+        piece = 'A ' + name + ' ' + third + bare[3];
+      }
+      return piece;
+    }).filter(piece => piece.split(/\s+/).length >= 3);
+  }
   function framesOf(topic, clauses, forge) {
     const Q = isNode ? require('./qframe.js') : root.KQFrame;
     const frames = [];
     (clauses || []).forEach(row => {
       const text = String(row && row.text || row || '').trim();
       if (!text) return;
-      let clause = row && row.clause;
-      if (!clause) {
-        try { clause = Q && Q.clause ? Q.clause(text, forge) : null; } catch (e) { clause = null; }
-      }
-      if (clause && clause.sentences && clause.sentences[0]) clause = clause.sentences[0];
-      const frame = frameFromClause(String(topic || '').toLowerCase(), text, clause || {}, row);
-      if (frame && frames.every(old => old.text !== frame.text)) frames.push(frame);
+      const variants = [text].concat(simplifySentences(topic, text, forge));
+      variants.forEach(variant => {
+        let clause = null;
+        try { clause = Q && Q.clause ? Q.clause(variant, forge) : null; } catch (e) { clause = null; }
+        const bits = clause && clause.sentences ? clause.sentences : [clause];
+        bits.forEach(bit => {
+          if (!bit || bit.parsed === false) return;
+          const frame = frameFromClause(String(topic || '').toLowerCase(), variant, bit, row);
+          if (frame && frame.action !== 'be' && frames.every(old => old.text !== frame.text && !(old.action === frame.action && old.location === frame.location && old.patient === frame.patient))) frames.push(frame);
+        });
+      });
     });
     return frames;
   }
@@ -917,10 +958,14 @@
     if (frame.kind === 'diet' && frame.patient) {
       if (frame.action === 'feed') clause.adj = [{ prep: 'on', np: { det: 'the', head: [frame.patient] } }];
       else clause.roles = { karma: { det: 'a', head: [frame.patient] } };
+    } else if (frame.kind === 'habitat' && (frame.location || frame.patient)) {
+      if (frame.action === 'frequent') clause.roles = { karma: { det: 'the', head: [frame.location || frame.patient] } };
+      else clause.adj = [{ prep: frame.prep || 'in', np: place(frame.location || frame.patient) }];
+      if (frame.time) clause.adj = (clause.adj || []).concat([{ prep: 'during', np: { head: [frame.time] } }]);
     } else {
-      if (frame.patient && frame.patient !== frame.location) clause.roles = { karma: { det: 'a', head: [frame.patient] } };
+      if (frame.patient && frame.patient !== frame.location && !/^(south|north|east|west)$/.test(frame.patient)) clause.roles = { karma: { det: 'a', head: [frame.patient] } };
       const adj = [];
-      if (frame.location) adj.push({ prep: frame.prep || 'in', np: place(frame.location) });
+      if (frame.location) adj.push({ prep: /^(south|north|east|west)$/.test(frame.location) ? 'to' : (frame.prep || 'in'), np: /^(south|north|east|west)$/.test(frame.location) ? { det: 'the', head: [frame.location] } : place(frame.location) });
       if (frame.time) adj.push({ prep: 'during', np: { head: [frame.time] } });
       if (adj.length) clause.adj = adj;
     }
