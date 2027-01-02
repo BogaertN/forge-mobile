@@ -530,9 +530,12 @@ async function say(text) { if (lexState.core === 'loading') { queue.push(text); 
           const lines = ((gathered && gathered.gloss_lines) || []).concat((gathered && gathered.clauses) || []);
           if (gathered && gathered.gloss) lines.push({ text: gathered.gloss });
           (gathered && gathered.open_lines || []).forEach(text => lines.push({ text: text, open: true }));
+          const frames = gathered && gathered.frames;
           const plan = (creativeFrame && creativeFrame.continuation && KDreamBranch.continueStory)
             ? KDreamBranch.continueStory(gathered && gathered.topic, lines, forge, memory.creative_sims)
-            : KDreamBranch.eventPlan(gathered && gathered.topic, lines, forge);
+            : (frames && frames.length && KDreamBranch.scenePlan)
+              ? KDreamBranch.scenePlan(gathered && gathered.topic, lines, forge, frames)
+              : KDreamBranch.eventPlan(gathered && gathered.topic, lines, forge);
           memory.creative_events = plan && plan.sentences || [];
           memory.creative_paragraphs = plan && plan.paragraphs || [];
           if (plan && plan.question && KSimDevice.simulate) {
