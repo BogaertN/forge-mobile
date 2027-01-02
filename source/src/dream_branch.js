@@ -891,7 +891,10 @@
     const lex = forge && forge.lexicon;
     let raw = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
     if (!name || !raw) return [];
-    if (raw.toLowerCase().indexOf(name) < 0 && !/^(they|it|these|those)\b/i.test(raw)) return [];
+    if (raw.toLowerCase().indexOf(name) < 0 && !/^(they|it|these|those|their)\b/i.test(raw) && !/\bdiet consists of\b/i.test(raw)) return [];
+    const diet = raw.match(/\bdiet consists of (.+)$/i);
+    if (diet) return ['A ' + name + ' feeds on ' + diet[1].replace(/[.]+$/, '')];
+    if (/^their\b/i.test(raw)) raw = 'A ' + name + raw.slice(5);
     const plural = new RegExp('^(?:the\\s+)?' + name + 's\\b', 'i');
     if (plural.test(raw)) {
       raw = raw.replace(plural, 'A ' + name);
@@ -932,7 +935,9 @@
         bits.forEach(bit => {
           if (!bit || bit.parsed === false) return;
           const frame = frameFromClause(String(topic || '').toLowerCase(), variant, bit, row);
-          if (frame && frame.action !== 'be' && frames.every(old => old.text !== frame.text && !(old.action === frame.action && old.location === frame.location && old.patient === frame.patient))) frames.push(frame);
+          if (!frame || /^(be|have|tend|distinguish|can)$/.test(frame.action)) return;
+          if (frame.kind === 'event' && !frame.location && !frame.patient && !frame.time) return;
+          if (frames.every(old => old.text !== frame.text && !(old.action === frame.action && old.location === frame.location && old.patient === frame.patient))) frames.push(frame);
         });
       });
     });

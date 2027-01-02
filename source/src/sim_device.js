@@ -730,17 +730,18 @@
     const text = String(sentence || '').toLowerCase();
     if (!want || !text) return false;
     if (text.indexOf(want) >= 0) return true;
-    return /^(they|it|these|those)\b/.test(text);
+    return /^(they|it|these|those|their|some|many|most)\b/.test(text);
   }
   function rewriteTopic(topic, sentence) {
     const label = String(topic || '');
     const text = String(sentence || '').trim();
     if (/^(they|these|those)\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + 's' + text.slice(text.indexOf(' '));
     if (/^it\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(2);
+    if (/^their\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(5);
     return text;
   }
   function sectionWanted(title) {
-    return /distribution|habitat|migration|movement|behaviour|behavior|feeding|diet|breeding|ecology|reproduction|range|nest/.test(String(title || '').toLowerCase());
+    return /distribution|habitat|migration|movement|behaviour|behavior|feeding|diet|breeding|ecology|reproduction|range|nest|biology/.test(String(title || '').toLowerCase());
   }
   async function topicSentences(topic) {
     const title = String(topic || '');
@@ -766,7 +767,9 @@
         const parts = line.split(/(?<=[.!?])\s+/);
         for (let p = 0; p < parts.length && kept.length < 24; p++) {
           const raw = parts[p].trim();
-          if (raw.length < 24 || !aboutTopic(title, raw)) continue;
+          if (raw.length < 24) continue;
+          if (!aboutTopic(title, raw) && section === 'lead') continue;
+          if (!aboutTopic(title, raw) && !/^(they|it|these|those|some|many|most)\b/i.test(raw)) continue;
           const spoken = rewriteTopic(title, raw);
           if (kept.indexOf(spoken) < 0) kept.push(spoken);
         }
