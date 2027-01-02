@@ -987,7 +987,7 @@
     const conflict = rows.filter(frame => frame.kind === 'conflict');
     const events = rows.filter(frame => frame.kind === 'event' && verbMotion(lex, frame.action));
     const orders = [
-      habitat.concat(breeding, events, diet, conflict),
+      habitat.slice(0, 1).concat(breeding.slice(0, 1), diet.slice(0, 1), conflict.slice(0, 1), events, habitat.slice(1), breeding.slice(1), diet.slice(1), conflict.slice(1)),
       habitat.concat(diet, events, breeding, conflict),
       habitat.concat(events, diet, conflict, breeding)
     ];
