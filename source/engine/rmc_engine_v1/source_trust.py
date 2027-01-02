@@ -15,6 +15,7 @@ LOW_MARKS = (
     "wikipedia.org",
     "wikimedia.org",
     "wikidata.org",
+    "wiktionary.org",
     "dbpedia.org",
     "wikisource.org",
     "conceptnet.io",

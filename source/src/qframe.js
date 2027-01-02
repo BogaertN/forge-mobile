@@ -48,20 +48,47 @@
    * on the frame. Any noun, any of these units. Nothing is filled in. */
   function liftMeasures(s) {
     const stated = [];
-    let t = String(s || '');
-    const lenU = '(meters?|metres?|centimeters?|millimeters?|cm|mm|feet|foot|inches?|inch|m)';
-    const massU = '(kilograms?|kg|pounds?|lbs?|grams?|g)';
-    const dimW = '(tall|high|wide|deep|long|thick)';
-    t = t.replace(new RegExp('\\b(\\d+(?:\\.\\d+)?)\\s+' + lenU + '\\s+' + dimW + '\\b', 'gi'), (m, n, u, d) => { stated.push({ num: String(n), unit: String(u).toLowerCase(), dim: String(d).toLowerCase() }); return ' '; });
-    t = t.replace(/\bto\s+minus\s+(\d+(?:\.\d+)?)\s+degrees?\b/gi, (m, n) => { stated.push({ num: '-' + String(n), unit: 'degree', dim: 'temperature' }); return ' '; });
-    t = t.replace(new RegExp('\\b(\\d+(?:\\.\\d+)?)\\s+' + massU + '\\b(?!\\s+of\\b)', 'gi'), (m, n, u) => { stated.push({ num: String(n), unit: String(u).toLowerCase(), dim: 'mass' }); return ' '; });
-    t = t.replace(/\b(\d+(?:\.\d+)?)\s+degrees?\s+(?=(?:ramp|slope|incline|plane|hill)\b)/gi, (m, n) => { stated.push({ num: String(n), unit: 'degree', dim: 'slope' }); return ' '; });
-    t = t.replace(/\s+/g, ' ').trim();
-    t = t.replace(/ and (?=near |on |at |across |along |onto |in )/gi, ' ');
-    t = t.replace(/ and (?=near |on |at |across |along |onto |in )/gi, ' ');
-    t = t.replace(' and in ', ' in ');
-    t = t.replace(/\s+/g, ' ').trim();
-    return { text: t, stated };
+    const raw = String(s || '');
+    let toks = [];
+    try { toks = G && G.tokenize ? G.tokenize(raw) : []; } catch (e) { toks = []; }
+    const words = toks.map(tok => String(tok && (tok.w || tok) || '').toLowerCase());
+    const lenU = { meter: 1, meters: 1, metre: 1, metres: 1, centimeter: 1, centimeters: 1, millimeter: 1, millimeters: 1, cm: 1, mm: 1, feet: 1, foot: 1, inch: 1, inches: 1, m: 1 };
+    const massU = { kilogram: 1, kilograms: 1, kg: 1, pound: 1, pounds: 1, lb: 1, lbs: 1, gram: 1, grams: 1, g: 1 };
+    const dimW = { tall: 1, high: 1, wide: 1, deep: 1, long: 1, thick: 1 };
+    const slopeW = { ramp: 1, slope: 1, incline: 1, plane: 1, hill: 1 };
+    const keep = [];
+    const isNum = w => { if (!w) return false; let dot = false; for (let i = 0; i < w.length; i++) { const ch = w.charAt(i); if (ch === '.' && !dot && i > 0 && i + 1 < w.length) { dot = true; continue; } if (ch < '0' || ch > '9') return false; } return true; };
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      if (w === 'to' && words[i + 1] === 'minus' && isNum(words[i + 2]) && (words[i + 3] === 'degree' || words[i + 3] === 'degrees')) {
+        stated.push({ num: '-' + words[i + 2], unit: 'degree', dim: 'temperature' });
+        i += 3;
+        continue;
+      }
+      if (isNum(w) && lenU[words[i + 1]] && dimW[words[i + 2]]) {
+        stated.push({ num: w, unit: words[i + 1], dim: words[i + 2] });
+        i += 2;
+        continue;
+      }
+      if (isNum(w) && massU[words[i + 1]] && words[i + 2] !== 'of') {
+        stated.push({ num: w, unit: words[i + 1], dim: 'mass' });
+        i += 1;
+        continue;
+      }
+      if (isNum(w) && (words[i + 1] === 'degree' || words[i + 1] === 'degrees') && slopeW[words[i + 2]]) {
+        stated.push({ num: w, unit: 'degree', dim: 'slope' });
+        i += 1;
+        continue;
+      }
+      keep.push(String(toks[i] && (toks[i].orig || toks[i].w) || w));
+    }
+    const kept = [];
+    for (let i = 0; i < keep.length; i++) {
+      const next = String(keep[i + 1] || '').toLowerCase();
+      if (String(keep[i]).toLowerCase() === 'and' && ['near', 'on', 'at', 'across', 'along', 'onto', 'in'].indexOf(next) >= 0) continue;
+      kept.push(keep[i]);
+    }
+    return { text: kept.join(' ').replace(/\s+/g, ' ').trim(), stated };
   }
   function expandMeasures(s) {
     const raw = String(s || '');
@@ -102,6 +129,12 @@
     if (locName(forge, out.propn)) out.loc = true;
     if (n.num != null && n.num !== '') out.num = str(n.num);
     if (Array.isArray(n.conj)) out.conj = n.conj.map(x => np(x, forge));
+    if (n.members) {
+      const flat = [];
+      const walk = m => { if (!m) return; if (Array.isArray(m)) { m.forEach(walk); return; } if (Array.isArray(m.conj)) { m.conj.forEach(walk); return; } flat.push(np(Object.assign({}, m, { members: null }), forge)); if (m.members) walk(m.members); };
+      walk(n.members);
+      out.members = flat;
+    }
     if (Array.isArray(n.surface) && n.surface.length) out.surface = n.surface.slice();
     if (n.of && typeof n.of === 'object') out.of = np(n.of, forge);
     if (n.partRel && n.partRel.verb) out.partRel = { kriya: n.partRel.verb.lemma || null, adj: (n.partRel.adj || []).map(a => ({ prep: a.prep || null, role: a.role || null, np: a.np && typeof a.np === 'object' ? np(a.np, forge) : null })) };

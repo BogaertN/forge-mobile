@@ -96,6 +96,10 @@ def predicate_head(frame: dict[str, Any] | None) -> str:
     head = pred.get("head") or karma.get("head") or ""
     if isinstance(head, list):
         head = head[-1] if head else ""
+    text = str(pred.get("text") or karma.get("text") or "")
+    words = [w.strip(".,;:").lower() for w in text.split() if w.strip(".,;:")]
+    if words:
+        return words[-1]
     return str(head or "").strip().lower()
 
 
