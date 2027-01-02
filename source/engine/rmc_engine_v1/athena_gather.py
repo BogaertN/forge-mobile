@@ -21,7 +21,7 @@ from rmc_engine_v1.athena_open import OPEN, fetch_one, lineage_of, low_trust
 from rmc_engine_v1.athena_props import kind_accepts
 from rmc_engine_v1.athena_sources_222 import FetchMiss, UA
 from rmc_engine_v1.athena_sources_223 import FETCHERS, render_gloss, source_rows
-from rmc_engine_v1.drift_policy import classify_drift, drift_measure
+from rmc_engine_v1.athena_gate import frame_of, gate_claim, predicate_head, sentences_of, subject_of
 from rmc_engine_v1.self_seed_202 import claim_of
 
 Http = Callable[[str], str]
@@ -422,33 +422,31 @@ def _height(sentence: str) -> float | None:
     return n
 
 
-def _drift_clean() -> str:
-    measured = drift_measure([], None, 1)
-    region = classify_drift({"eps": measured["eps"], "path": [], "forbidden": measured["forbidden"]})
-    return str(region.get("region") or "")
-
-
 def admit_documents(topic: str, documents: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Group agreeing clauses. Two publishers admit. One publisher is imagery only."""
     clusters: dict[str, list[dict[str, Any]]] = {}
-    drift = _drift_clean()
     for doc in documents:
         if not isinstance(doc, dict) or not doc.get("text"):
             continue
         question = str(doc.get("asked") or ("What is a " + topic + "?"))
-        named = re.match(r"(?i)^what is an?\s+(.+?)\??$", question.strip())
-        subject = named.group(1).strip().lower() if named else topic
-        for sentence in [s.strip() for s in str(doc["text"]).split(". ") if s.strip()][:4]:
+        asked_frame = frame_of(question)
+        subject = subject_of(asked_frame) or topic
+        if subject in {"", "you", "kernel"}:
+            subject = topic
+        for sentence in sentences_of(str(doc["text"]))[:4]:
             if not sentence.endswith("."):
                 sentence += "."
-            if subject and not re.search(r"\b" + re.escape(subject) + r"(es|s)?\b", sentence.lower()):
+            frame = frame_of(sentence, doc.get("frame") if isinstance(doc.get("frame"), dict) else None)
+            head = subject_of(frame)
+            if not frame or not head or (subject and head not in {subject, subject + "s", subject[:-1] if subject.endswith("s") else subject}):
                 continue
             asked = "What is a " + subject + "?"
             fit = claim_of(asked, sentence)
             if _height(sentence) is not None:
                 keys = [str(fit["claim"])] if fit and fit.get("ok") and fit.get("claim") else []
             else:
-                nouns = _pred_nouns(sentence, subject)
+                noun = predicate_head(frame)
+                nouns = [noun] if noun else _pred_nouns(sentence, subject)
                 keys = ["kind|" + subject + "|" + nouns[0]] if nouns else []
                 if not keys and fit and fit.get("ok") and fit.get("claim"):
                     keys = [str(fit["claim"])]
@@ -479,8 +477,11 @@ def admit_documents(topic: str, documents: list[dict[str, Any]]) -> list[dict[st
         scale = "ok"
         if height is not None and not kind_accepts(head, [{"property": "height", "value": height}]):
             scale = "held"
-        admitted = k >= 2 and scale == "ok" and drift == "clean"
-        single = k == 1 and scale == "ok" and drift == "clean"
+        anchors = [{"id": str(row.get("publisher") or row.get("source_id") or "anchor"), "text": row.get("text") or text, "source": "hosted"} for row in cluster]
+        gated = gate_claim(text, "What is a " + head + "?", anchors)
+        drift = str(gated.get("drift") or "")
+        admitted = k >= 2 and scale == "ok" and gated.get("ok") is True
+        single = k == 1 and scale == "ok" and gated.get("parsed") is True and drift == "clean"
         clauses.append({
             "text": text,
             "claim": claim,
@@ -490,7 +491,9 @@ def admit_documents(topic: str, documents: list[dict[str, Any]]) -> list[dict[st
             "admitted": admitted,
             "single_source": single,
             "fact": admitted,
-            "gilligan": "GILLIGAN-STRUCTURE-OK",
+            "gilligan": gated.get("gilligan"),
+            "packet": gated.get("packet"),
+            "epsilon_s": gated.get("epsilon_s"),
             "scale": scale,
             "drift": drift,
             "store": "local" if admitted else None,

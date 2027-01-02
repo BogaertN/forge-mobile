@@ -54,6 +54,72 @@
       atom: { polarity: 'pos', predicate: 'predicts', args: [String(b.output || 'value'), String(b.value)] }
     }));
   }
+  function math() { return isNode ? require('./kmath.js') : root.KMath; }
+  function bands() { return isNode ? require('./band_tuning.js') : root.KBandTuning; }
+  function placeText(text, phi) {
+    const BT = bands();
+    if (BT && BT.place) return BT.place(String(text || ''), phi || 9);
+    return { Phi: phi || 9, phase: phi || 9 };
+  }
+  function measureRow(row, anchorText) {
+    const KM = math();
+    const placed = placeText(row.expression || row.question || row.id || '', 9);
+    const anchor = placeText(anchorText || row.expression || '', 9);
+    const from = Math.max(1, Math.min(9, Math.round(Number(anchor.phase) || 9)));
+    const to = Math.max(1, Math.min(9, Math.round(Number(placed.phase) || 9)));
+    const transition = from === to ? null : { from: from, to: to, expected: (from % 9) + 1 };
+    const drift = KM && KM.driftFunctional ? KM.driftFunctional({ phaseHistory: [from, to], transition: transition, depth: 2 }) : { eps_s: 1, sigma_res: 1, D_score: 1, dPhi: 1 };
+    const recall = KM && KM.rpmWeight ? KM.rpmWeight({ mu: 1, eps: drift.eps_s }) : 0;
+    const bounded = drift.eps_s <= 0.35 && drift.D_score === 0;
+    return {
+      placement: placed,
+      drift: drift,
+      recall: recall,
+      measurement_kernel: {
+        measurement_kernel_version: 'dream-branch/v2',
+        epsilon_s: drift.eps_s,
+        novelty_delta: row.outside ? 0.4 : 0.2,
+        novelty_budget: 0.75,
+        bounded_evolutionary_drift: bounded,
+        circuit_breaker: drift.eps_s >= 0.8 || drift.forbidden_transition === true,
+        D_score: drift.D_score,
+        sigma_res: drift.sigma_res,
+        semantic_distance: drift.dPhi,
+        memory_fit: recall,
+        phase_metrics: { phase_path_legal: drift.forbidden_transition !== true, max_delta_phi: drift.dPhi }
+      }
+    };
+  }
+  function candidateOf(row) {
+    return {
+      candidate_id: row.id,
+      candidate_kind: 'bounded_evolutionary_candidate',
+      allowed_to_continue_to_scoring: row.applied === true && row.measurement && row.measurement.bounded_evolutionary_drift === true,
+      overextended: row.outside === true && !(row.measurement && row.measurement.bounded_evolutionary_drift),
+      text: row.expression || row.question || row.id,
+      phase_path: ['Φ' + String((row.placement && row.placement.phase) || 9)],
+      measurement_kernel: row.measurement
+    };
+  }
+  function pickBest(rows, ranked) {
+    const allowed = {};
+    ((ranked && ranked.branches) || []).forEach(branch => {
+      if (branch && branch.allowed) allowed[branch.id] = branch.eps;
+    });
+    const explorerRan = ranked && ranked.ok === true && ranked.branches && ranked.branches.length;
+    const pool = (rows || []).filter(row => explorerRan ? Object.prototype.hasOwnProperty.call(allowed, row.id) : (row.applied === true && row.measurement && row.measurement.bounded_evolutionary_drift));
+    const use = pool.length ? pool : (rows || []).filter(row => row.applied === true);
+    use.sort((a, b) => {
+      const ae = a.drift ? a.drift.eps_s : 1;
+      const be = b.drift ? b.drift.eps_s : 1;
+      if (ae !== be) return ae - be;
+      const ar = typeof a.recall === 'number' ? a.recall : 0;
+      const br = typeof b.recall === 'number' ? b.recall : 0;
+      if (ar !== br) return br - ar;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+    return use[0] || null;
+  }
   function explorer(report) {
     if (!isNode) return { ok: false, reason: 'browser_defers', calls_llm: false };
     try {
@@ -65,7 +131,12 @@
       const proc = cp.spawnSync('python3', ['-c', py], { input: JSON.stringify(report), cwd: rootDir, env: env, encoding: 'utf8', maxBuffer: 1 << 22, timeout: 60000 });
       if (proc.status !== 0) return { ok: false, reason: String(proc.stderr || 'explorer').slice(-180), calls_llm: false };
       const row = JSON.parse(String(proc.stdout || '').trim().split('\n').pop());
-      return { ok: true, calls_llm: false, memory_write_allowed: false, projection_allowed: false, branch_count: row && row.E_t && row.E_t.branch_count, bounded: row && row.E_t && row.E_t.bounded_branch_count, id: row && row.exploration_id };
+      const branches = ((row && row.evolutionary_branches) || []).map(branch => ({
+        id: branch.candidate_id,
+        allowed: branch.branch_allowed_to_score === true,
+        eps: branch.measured_evolutionary_drift && branch.measured_evolutionary_drift.epsilon_s
+      }));
+      return { ok: true, calls_llm: false, memory_write_allowed: false, projection_allowed: false, branch_count: row && row.E_t && row.E_t.branch_count, bounded: row && row.E_t && row.E_t.bounded_branch_count, id: row && row.exploration_id, branches: branches };
     } catch (e) { return { ok: false, reason: String(e && e.message || e).slice(0, 180), calls_llm: false }; }
   }
   function search(laws, opts) {
@@ -90,35 +161,31 @@
     const ede = Ede && Ede.explore ? edgeGroups.map(edges => Ede.explore(edges, { seed: 1, budget: 8 })) : [];
     const facts = factsOf(branches);
     const evolved = Evo && Evo.evolve && facts.length >= 2 ? Evo.evolve(facts, { seed: 1, generations: 1, budget: 8 }) : null;
+    const lawText = {};
+    admitted.forEach(law => { lawText[String(law.id || law.expression || 'law')] = String(law.expression || law.id || ''); });
     branches.forEach(row => {
-      const novel = ede.reduce((n, report) => n + ((report.retained || []).length ? 0.1 : 0), 0);
-      row.score = (row.applied ? 2 : row.reason === 'out_of_range' ? 1 : 0) + novel;
+      const measured = measureRow(row, lawText[String(row.law || '')] || row.expression);
+      row.placement = measured.placement;
+      row.drift = measured.drift;
+      row.recall = measured.recall;
+      row.measurement = measured.measurement_kernel;
+      row.score = measured.recall;
     });
-    branches.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const report = {
       candidate_set_id: 'dream-branch',
       candidate_generation_status: { candidate_generation_allowed: true },
-      candidate_set: branches.slice(0, 8).map(row => ({
-        candidate_id: row.id,
-        candidate_kind: 'bounded_evolutionary_candidate',
-        allowed_to_continue_to_scoring: row.applied === true,
-        overextended: false,
-        text: row.expression,
-        measurement_kernel: {
-          measurement_kernel_version: 'dream-branch/v1',
-          epsilon_s: row.applied ? 0.1 : 0.5,
-          novelty_delta: row.outside ? 0.4 : 0.2,
-          novelty_budget: 0.75,
-          bounded_evolutionary_drift: row.applied === true,
-          circuit_breaker: false,
-          D_score: 0, sigma_res: 0, semantic_distance: 0, memory_fit: 1,
-          phase_metrics: { phase_path_legal: true, max_delta_phi: 0 }
-        }
-      }))
+      candidate_set: branches.slice(0, 8).map(candidateOf)
     };
-    const scenes = sceneSearch(admitted, box, opts || {});
     const ranked = report.candidate_set.length ? explorer(report) : { ok: false, reason: 'no_branch', calls_llm: false };
-    const best = branches[0] ? box.tag(Object.assign({}, branches[0], { kept: true })) : null;
+    const chosen = pickBest(branches, ranked);
+    branches.sort((a, b) => {
+      const ae = a.drift ? a.drift.eps_s : 1;
+      const be = b.drift ? b.drift.eps_s : 1;
+      if (ae !== be) return ae - be;
+      return (b.recall || 0) - (a.recall || 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    });
+    const scenes = sceneSearch(admitted, box, opts || {});
+    const best = chosen ? box.tag(Object.assign({}, chosen, { kept: true })) : null;
     const hypotheses = ((evolved && evolved.population) || []).slice(0, 4).map(row => box.tag({
       id: row.id, text: row.text, status: 'HYPOTHESIS', op: row.op, fact: false, may_store_as_fact: false
     }));
@@ -267,14 +334,38 @@
             expression: law.expression || null, outside: point > row.max || point < row.min, missing: null,
             values: values, unit: law.unit || null,
             mechanism: mech.reason || (mech.applied ? 'applied' : 'silent'), simulator: sim,
-            disagree: disagree, score: disagree ? 4 : 2, question: question,
+            disagree: disagree, question: question,
             probe: { kind: circuit ? 'circuit' : 'quant', ask: question, value: sim, output: output, unit: law.unit || null, values: values },
             fact: false, may_store_as_fact: false
           }));
         });
       });
     });
-    scenes.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    scenes.forEach(scene => {
+      const measured = measureRow(scene, scene.expression || '');
+      scene.placement = measured.placement;
+      scene.drift = measured.drift;
+      scene.recall = measured.recall;
+      scene.measurement = measured.measurement_kernel;
+      scene.applied = scene.mechanism === 'applied' || scene.disagree === true;
+      scene.score = measured.recall;
+    });
+    const sceneReport = {
+      candidate_set_id: 'dream-scene',
+      candidate_generation_status: { candidate_generation_allowed: true },
+      candidate_set: scenes.slice(0, 8).map(candidateOf)
+    };
+    const sceneRank = sceneReport.candidate_set.length ? explorer(sceneReport) : { ok: false, reason: 'no_scene', calls_llm: false };
+    const sceneBest = pickBest(scenes, sceneRank);
+    scenes.sort((a, b) => {
+      if (sceneBest && a.id === sceneBest.id) return -1;
+      if (sceneBest && b.id === sceneBest.id) return 1;
+      const ae = a.drift ? a.drift.eps_s : 1;
+      const be = b.drift ? b.drift.eps_s : 1;
+      if (ae !== be) return ae - be;
+      return (b.recall || 0) - (a.recall || 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    });
+    scenes.explorer = sceneRank;
     return scenes;
   }
   function questions(found) {

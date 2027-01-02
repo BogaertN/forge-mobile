@@ -1,3 +1,13 @@
+## v4.9.301 — Dream branches and Athena claims use the measured engines (Nic, 2 Jan 2027)
+
+**Conflict:** Dream search ranked branches with dummy drift, and Athena gather marked every claim clean with a hardcoded Gilligan label.
+
+**Where:** A dream branch is measured with the RSOC drift functional and an RPMC recall weight. The explorer, evolve, and ede see those measurements, and scene search uses the same ranking. An Athena claim is parsed, placed, drift-measured, and checked by Gilligan before admission.
+
+**Resolution:** C_min 0.87, Echo 0.85 to speak and 0.97 to write, drift 0.35 with a hard stop at 0.80. No model.
+
+Proof: `verify/r4308_suite.js`.
+
 ## v4.9.300 — Story setting, noun phrase, valency, and causal arc (Nic, 27 Nov 2026)
 
 **Conflict:** A creative scene used a one-off place as the setting, dropped the source number, and realized a purpose clause with the wrong verb.

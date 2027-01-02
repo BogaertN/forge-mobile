@@ -54,7 +54,7 @@ elif req.get("mode") == "dedup":
 function register(C, expect) {
   C('ATHENA', 'two publishers propose the formula and the same question resumes', () => {
     const row = py(RUN, JSON.stringify({ mode: 'agree' }));
-    expect(row.rule === 'ATHENA-PROPOSED' && row.value === 'C10H16' && row.k === 2 && row.gilligan === 'GILLIGAN-STRUCTURE-OK' && row.phone === false && row.write === false && row.llm === false && row.resumed === true && row.formula === 'C10H16' && row.spoken === true && row.echo === true && row.C >= 0.87 && row.region === 'clean' && row.gate === true && row.named && row.named.length > 0 && row.eps <= 0.35 && !(row.failed || []).length, JSON.stringify(row));
+    expect(row.rule === 'ATHENA-PROPOSED' && row.value === 'C10H16' && row.k === 2 && row.gilligan === 'ATHENA-RESONANCE-PLACE' && row.phone === false && row.write === false && row.llm === false && row.resumed === true && row.formula === 'C10H16' && row.spoken === true && row.echo === true && row.C >= 0.87 && row.region === 'clean' && row.gate === true && row.named && row.named.length > 0 && row.eps <= 0.35 && !(row.failed || []).length, JSON.stringify(row));
   });
   C('ATHENA', 'a disagreement is not given a value', () => {
     const row = py(RUN, JSON.stringify({ mode: 'disagree', pub_formula: 'C10H16', che_formula: 'C9H16' }));
