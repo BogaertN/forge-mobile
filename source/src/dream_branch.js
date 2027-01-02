@@ -1009,7 +1009,7 @@
     else if (verb === 'prey' || verb === 'hunt') kind = agent && agent !== topic && agent !== topic + 's' ? 'conflict' : 'diet';
     else if (verb === 'migrate' || verb === 'move' || verb === 'winter') kind = 'migration';
     if (kind === 'migration' && !location && food) { location = food; locationNp = foodNp || patientNp; }
-    else if (verb === 'nest' || verb === 'breed' || (verb === 'lay' && food === 'egg')) kind = 'breeding';
+    else if (verb === 'nest' || verb === 'breed' || (verb === 'lay' && food === 'egg')) kind = (prep === 'from' || prep === 'across') ? 'range' : 'breeding';
     if (kind === 'habitat' && namedPlace(locationNp || { head: location, propn: location }, lex)) kind = 'range';
     if (location && prep && !complementOk(lex, verb, prep, locationNp || { head: location })) return split.purpose ? { purpose: split.purpose, dropped: true, text: String(text || '') } : null;
     return {
