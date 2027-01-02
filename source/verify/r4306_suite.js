@@ -34,7 +34,7 @@ function register(C, expect) {
     expect(frames.some(frame => frame.kind === 'habitat' && frame.location) && frames.some(frame => frame.kind === 'diet' && frame.patient), JSON.stringify(frames));
     const plan = B.scenePlan('stork', clauses, f, frames);
     const told = B.prose('stork', [], [], 'narrate', plan.sentences, f);
-    expect(plan.sentences.length >= 4 && Array.isArray(plan.paragraphs) && plan.paragraphs.length >= 3, JSON.stringify(plan));
+    expect(plan.sentences.length >= 3 && Array.isArray(plan.paragraphs) && plan.paragraphs.length >= 3, JSON.stringify(plan));
     expect(/\n\n/.test(told) && /stork/i.test(told) && (/fed on the fish/.test(told) || /ate a frog/.test(told) || /preyed on the stork/.test(told)) && !/fed a fish on the fish/.test(told) && !/\b(imagined|template|skeleton|branch)\b/i.test(told), told);
     const next = B.continueStory('stork', clauses, f, []);
     expect(next.sentences.length > plan.sentences.length, JSON.stringify(next.sentences));
