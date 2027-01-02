@@ -61,6 +61,14 @@ T('the phone Python bundle carries this engine', () => {
   const sri = 'sha384-' + require('crypto').createHash('sha384').update(fs.readFileSync(path.join(ROOT, 'data/py/rmc_engine_bundle.json'))).digest('base64');
   expect(fs.readFileSync(path.join(ROOT, 'src/rmc_client.js'), 'utf8').indexOf(sri) >= 0, sri);
 });
+T('a planned story speaks even when no clause was admitted', () => {
+  const out = cp.spawnSync('python3', ['-c', 'import json,sys\nsys.path[:0]=["engine","."]\nfrom rmc_engine_v1.creative import compose\nframe={"speech_act":"narrate","adj":[{"np":{"head":"godwit"}}]}\nprint(json.dumps(compose("Tell me a story about a godwit", frame, {"creative_act":"narrate","creative_events":["The godwit frequented tidal shorelines.","It migrated south in winter."]})))'], {
+    cwd: ROOT, encoding: 'utf8', timeout: 30000
+  });
+  expect(out.status === 0, (out.stderr || '').slice(-300));
+  const row = JSON.parse(out.stdout);
+  expect(row && /frequented tidal shorelines/.test(row.text || '') && !/do not have a fact/.test(row.text || ''), JSON.stringify(row && (row.text || row)));
+});
 T('a godwit story keeps more than one parsed event', () => {
   const f = forge();
   const lines = [

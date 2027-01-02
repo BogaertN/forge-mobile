@@ -758,6 +758,17 @@ def compose(question: str, frame: dict[str, Any] | None, memory: dict[str, Any] 
             "facts": facts, "sims": [], "math": [], "lines": lines, "beats": lines,
             "why": opinion.get("why"), "well_formed": bool(text), "athena": athena, "gather": gathered["summary"], "needs_libs": needs_libs,
         }
+    events = memory.get("creative_events") if isinstance(memory.get("creative_events"), list) else []
+    planned = [str(item).strip() for item in events if str(item or "").strip()]
+    if planned and act in ("narrate", "compose"):
+        beats = [{"text": line if line.endswith((".", "!", "?")) else line + ".", "kind": "event", "imagined": True} for line in planned]
+        text = _format(form, beats)
+        return {
+            "text": text, "form": form, "persisted": False, "calls_llm": False,
+            "facts": facts, "sims": sims, "math": maths, "lines": beats, "beats": beats,
+            "well_formed": bool(text), "athena": athena, "gather": gathered["summary"], "needs_libs": needs_libs,
+            "taint": "sandbox", "imagined": True,
+        }
     if not facts and not sims and not maths:
         topic = heads[0] if heads else "that"
         if athena is None:
@@ -770,17 +781,6 @@ def compose(question: str, frame: dict[str, Any] | None, memory: dict[str, Any] 
                 "facts": [], "sims": [], "math": [], "lines": [gap], "beats": [gap],
                 "well_formed": bool(gap.get("text")), "athena": athena, "gather": gathered["summary"], "needs_libs": needs_libs,
             }
-    events = memory.get("creative_events") if isinstance(memory.get("creative_events"), list) else []
-    planned = [str(item).strip() for item in events if str(item or "").strip()]
-    if planned and act in ("narrate", "compose"):
-        beats = [{"text": line if line.endswith((".", "!", "?")) else line + ".", "kind": "event", "imagined": True} for line in planned]
-        text = _format(form, beats)
-        return {
-            "text": text, "form": form, "persisted": False, "calls_llm": False,
-            "facts": facts, "sims": sims, "math": maths, "lines": beats, "beats": beats,
-            "well_formed": bool(text), "athena": athena, "gather": gathered["summary"], "needs_libs": needs_libs,
-            "taint": "sandbox", "imagined": True,
-        }
     topic = heads[0] if heads else None
     beats = _arc(form, tense, facts, sims, maths, topic)
     if not beats:

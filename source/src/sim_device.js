@@ -751,8 +751,8 @@
       return label.charAt(0).toUpperCase() + label.slice(1) + ' ' + rest;
     }
     if (/^it\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(2);
-    if (/^their\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(5);
-    if (/^its\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + text.slice(3);
+    if (/^their\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + "'s" + text.slice(5);
+    if (/^its\b/i.test(text)) return label.charAt(0).toUpperCase() + label.slice(1) + "'s" + text.slice(3);
     return text;
   }
   function disambiguationTarget(topic, page) {
